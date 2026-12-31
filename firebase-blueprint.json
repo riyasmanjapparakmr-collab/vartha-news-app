@@ -1,0 +1,530 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private learner profile and daily goal settings owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Learner display name shown in the account drawer."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Private email address strictly readable by owner."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional avatar URL from Google Auth."
+        },
+        "dailyGoal": {
+          "type": "integer",
+          "description": "Daily target number of sentences or vocabulary words (1 to 20)."
+        },
+        "streakCount": {
+          "type": "integer",
+          "description": "Current daily learning streak count (0 to 10000)."
+        },
+        "longestStreak": {
+          "type": "integer",
+          "description": "Longest daily learning streak achieved (0 to 10000)."
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Last active local calendar date in YYYY-MM-DD format."
+        },
+        "unlockedBadges": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "enum": [
+              "first_step",
+              "getting_consistent",
+              "quarter_century",
+              "halfway_hero",
+              "vartha_master"
+            ]
+          },
+          "description": "List of unlocked milestone badge identifiers."
+        },
+        "streakUpdatedAtMs": {
+          "type": "integer",
+          "description": "Client timestamp in epoch ms when streak state was last updated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on profile changes."
+        }
+      },
+      "required": ["uid", "displayName", "dailyGoal", "createdAt", "updatedAt"]
+    },
+    "NewsLesson": {
+      "title": "NewsLesson",
+      "description": "An English-Malayalam bilingual news lesson created or saved by a learner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching parent path userId."
+        },
+        "titleMl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220,
+          "description": "News headline in Malayalam."
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220,
+          "description": "News headline translated into English."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Publication name or personal desk label."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Kerala", "Economy", "Environment", "Culture", "Science", "World", "General"],
+          "description": "Editorial section category."
+        },
+        "level": {
+          "type": "string",
+          "enum": ["Beginner", "Intermediate", "Advanced"],
+          "description": "Reading difficulty level."
+        },
+        "publishedDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "ISO date label for the news story."
+        },
+        "readMinutes": {
+          "type": "integer",
+          "description": "Estimated reading time in minutes (1 to 60)."
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": ["solar-ferry", "monsoon-farms", "kochi-metro", "reading-desk", "none"],
+          "description": "Local editorial illustration slot key."
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Optional compressed AI-generated editorial cover image data URL or HTTPS URL."
+        },
+        "coverPrompt": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Optional visual scene description extracted from the news article for generating the cover."
+        },
+        "summaryEn": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Concise English context summary."
+        },
+        "bodyMl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Malayalam news paragraphs separated by newlines for parallel alignment."
+        },
+        "bodyEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "English news translation separated by newlines for parallel alignment."
+        },
+        "svoMl": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Four short Malayalam meanings corresponding to the SVO summary sentences."
+        },
+        "svoEn": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Four short Subject-Verb-Object English sentences separated by newlines."
+        },
+        "lessonNumber": {
+          "type": "integer",
+          "description": "Book lesson number from 1 to 100 (0 if unnumbered)."
+        },
+        "lessonLabel": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Short lesson label such as 'Lesson 1: Bikes Recovered'."
+        },
+        "readingDays": {
+          "type": "integer",
+          "description": "30-box reading record completion count (0 to 30)."
+        },
+        "isMemorized": {
+          "type": "boolean",
+          "description": "Whether the learner marked this lesson as memorized."
+        },
+        "grammarInsights": {
+          "type": "string",
+          "maxLength": 3500,
+          "description": "JSON-serialized array of grammar insights (tense patterns, SVO, phrases explained in Malayalam)."
+        },
+        "practiceItems": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "JSON-serialized array of speaking/writing practice prompts and model answers from the book."
+        },
+        "vocabTip": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Vocabulary building technique note for this lesson."
+        },
+        "grammarNote": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "Optional learner grammar or usage note."
+        },
+        "isSaved": {
+          "type": "boolean",
+          "description": "Whether the lesson is bookmarked in the Saved Library."
+        },
+        "isTodayLesson": {
+          "type": "boolean",
+          "description": "Whether this lesson is pinned as Today's Lesson."
+        },
+        "completedSentences": {
+          "type": "integer",
+          "description": "Number of sentences marked studied (0 to 200)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unread", "reading", "completed"],
+          "description": "Reading progression status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when lesson was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when lesson was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "titleMl",
+        "titleEn",
+        "source",
+        "category",
+        "level",
+        "publishedDate",
+        "readMinutes",
+        "imageKey",
+        "summaryEn",
+        "bodyMl",
+        "bodyEn",
+        "grammarNote",
+        "isSaved",
+        "isTodayLesson",
+        "completedSentences",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VocabularyWord": {
+      "title": "VocabularyWord",
+      "description": "An English-Malayalam vocabulary card saved by a learner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching parent path userId."
+        },
+        "wordEn": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Primary English word or phrase shown on flashcard front."
+        },
+        "definitionEn": {
+          "type": "string",
+          "maxLength": 280,
+          "description": "Simple English definition shown on flashcard back."
+        },
+        "meaningMl": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Concise Malayalam meaning shown on flashcard back."
+        },
+        "wordMl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Word or expression in Malayalam script."
+        },
+        "transliteration": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Romanized pronunciation guide."
+        },
+        "meaningEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "English meaning or concise gloss."
+        },
+        "partOfSpeech": {
+          "type": "string",
+          "enum": ["Noun", "Verb", "Adjective", "Adverb", "Phrase"],
+          "description": "Grammatical category."
+        },
+        "exampleMl": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Example news sentence in Malayalam."
+        },
+        "exampleEn": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "English translation of the example sentence."
+        },
+        "sourceLessonId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Optional ID of the originating lesson."
+        },
+        "sourceLabel": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Short display label of where the word came from."
+        },
+        "mastery": {
+          "type": "string",
+          "enum": ["new", "learning", "mastered"],
+          "description": "Current flashcard mastery level."
+        },
+        "reviewCount": {
+          "type": "integer",
+          "description": "Number of completed review flips (0 to 10000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when vocabulary word was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when vocabulary word was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "wordMl",
+        "transliteration",
+        "meaningEn",
+        "partOfSpeech",
+        "exampleMl",
+        "exampleEn",
+        "sourceLessonId",
+        "sourceLabel",
+        "mastery",
+        "reviewCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SrsReview": {
+      "title": "SrsReview",
+      "description": "Spaced repetition review schedule record for a vocabulary word or key sentence.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["vocab", "sentence"]
+        },
+        "lessonId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["hard", "good", "easy"]
+        },
+        "nextReviewDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 16
+        },
+        "nextReviewAt": {
+          "type": "integer"
+        },
+        "reviewCount": {
+          "type": "integer"
+        },
+        "updatedAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "itemId",
+        "itemType",
+        "lessonId",
+        "rating",
+        "nextReviewDate",
+        "nextReviewAt",
+        "reviewCount",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LessonNote": {
+      "title": "LessonNote",
+      "description": "Personal study notes, doubts, or extra sentences saved by a learner for a specific lesson.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lessonId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "updatedAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "lessonId", "note", "updatedAtMs", "createdAt", "updatedAt"]
+    },
+    "FavoriteWord": {
+      "title": "FavoriteWord",
+      "description": "Bookmark toggle tracking whether a vocabulary word is starred in My Favorite Words.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "wordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isFavorite": {
+          "type": "boolean"
+        },
+        "updatedAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "wordId", "isFavorite", "updatedAtMs", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile document containing PII restricted strictly to the owner."
+    },
+    "/users/{userId}/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/NewsLesson" },
+      "description": "Subcollection storing a learner's English-Malayalam news lessons."
+    },
+    "/users/{userId}/vocabulary/{wordId}": {
+      "schema": { "$ref": "#/entities/VocabularyWord" },
+      "description": "Subcollection storing a learner's saved English-Malayalam vocabulary flashcards."
+    },
+    "/users/{userId}/srsReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/SrsReview" },
+      "description": "Subcollection storing a learner's spaced repetition ratings and next review dates."
+    },
+    "/users/{userId}/lessonNotes/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonNote" },
+      "description": "Subcollection storing a learner's personal notes for each news lesson."
+    },
+    "/users/{userId}/favoriteWords/{wordId}": {
+      "schema": { "$ref": "#/entities/FavoriteWord" },
+      "description": "Subcollection storing a learner's starred favorite vocabulary bookmarks."
+    }
+  }
+}

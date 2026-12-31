@@ -1,0 +1,522 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function userDocExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidInt(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    // --- Validation Blueprints (verbatim bounds from firebase-blueprint.json) ---
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 80)
+        && (!('email' in data) || isValidString(data.email, 0, 160))
+        && (!('photoUrl' in data) || isValidString(data.photoUrl, 0, 500))
+        && isValidInt(data.dailyGoal, 1, 20)
+        && (!('streakCount' in data) || isValidInt(data.streakCount, 0, 10000))
+        && (!('longestStreak' in data) || isValidInt(data.longestStreak, 0, 10000))
+        && (!('lastActiveDate' in data) || isValidString(data.lastActiveDate, 0, 16))
+        && (!('unlockedBadges' in data) || (
+          data.unlockedBadges is list
+          && data.unlockedBadges.size() <= 10
+          && data.unlockedBadges.hasOnly([
+            'first_step',
+            'getting_consistent',
+            'quarter_century',
+            'halfway_hero',
+            'vartha_master'
+          ])
+        ))
+        && (!('streakUpdatedAtMs' in data) || (
+          data.streakUpdatedAtMs is int
+          && data.streakUpdatedAtMs >= 0
+          && data.streakUpdatedAtMs <= 4102444800000
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidUserCreateKeys(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'dailyGoal', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoUrl', 'dailyGoal',
+          'streakCount', 'longestStreak', 'lastActiveDate', 'unlockedBadges',
+          'streakUpdatedAtMs', 'createdAt', 'updatedAt'
+        ]);
+    }
+
+    function isValidLesson(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.titleMl, 1, 220)
+        && isValidString(data.titleEn, 1, 220)
+        && isValidString(data.source, 1, 80)
+        && data.category in ['Kerala', 'Economy', 'Environment', 'Culture', 'Science', 'World', 'General']
+        && data.level in ['Beginner', 'Intermediate', 'Advanced']
+        && isValidString(data.publishedDate, 1, 32)
+        && isValidInt(data.readMinutes, 1, 60)
+        && data.imageKey in ['solar-ferry', 'monsoon-farms', 'kochi-metro', 'reading-desk', 'none']
+        && (!('coverImageUrl' in data) || (
+          isValidString(data.coverImageUrl, 0, 200000)
+          && (data.coverImageUrl == ''
+            || data.coverImageUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
+            || data.coverImageUrl.matches('^https://.+')
+            || data.coverImageUrl.matches('^/src/assets/.+'))
+        ))
+        && (!('coverPrompt' in data) || isValidString(data.coverPrompt, 0, 320))
+        && isValidString(data.summaryEn, 0, 600)
+        && isValidString(data.bodyMl, 1, 4000)
+        && isValidString(data.bodyEn, 1, 4000)
+        && (!('svoMl' in data) || isValidString(data.svoMl, 0, 1200))
+        && (!('svoEn' in data) || isValidString(data.svoEn, 0, 1200))
+        && (!('lessonNumber' in data) || isValidInt(data.lessonNumber, 0, 100))
+        && (!('lessonLabel' in data) || isValidString(data.lessonLabel, 0, 140))
+        && (!('readingDays' in data) || isValidInt(data.readingDays, 0, 30))
+        && (!('isMemorized' in data) || data.isMemorized is bool)
+        && (!('grammarInsights' in data) || isValidString(data.grammarInsights, 0, 3500))
+        && (!('practiceItems' in data) || isValidString(data.practiceItems, 0, 4000))
+        && (!('vocabTip' in data) || isValidString(data.vocabTip, 0, 600))
+        && isValidString(data.grammarNote, 0, 800)
+        && data.isSaved is bool
+        && data.isTodayLesson is bool
+        && isValidInt(data.completedSentences, 0, 200)
+        && data.status in ['unread', 'reading', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidLessonCreateKeys(data) {
+      return data.keys().hasAll([
+          'ownerId', 'titleMl', 'titleEn', 'source', 'category', 'level',
+          'publishedDate', 'readMinutes', 'imageKey', 'summaryEn', 'bodyMl',
+          'bodyEn', 'grammarNote', 'isSaved', 'isTodayLesson',
+          'completedSentences', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'titleMl', 'titleEn', 'source', 'category', 'level',
+          'publishedDate', 'readMinutes', 'imageKey', 'coverImageUrl', 'coverPrompt',
+          'summaryEn', 'bodyMl', 'bodyEn', 'svoMl', 'svoEn', 'lessonNumber',
+          'lessonLabel', 'readingDays', 'isMemorized', 'grammarInsights',
+          'practiceItems', 'vocabTip', 'grammarNote', 'isSaved', 'isTodayLesson',
+          'completedSentences', 'status', 'createdAt', 'updatedAt'
+        ]);
+    }
+
+    function isValidVocabularyWord(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && (!('wordEn' in data) || isValidString(data.wordEn, 0, 120))
+        && (!('definitionEn' in data) || isValidString(data.definitionEn, 0, 280))
+        && (!('meaningMl' in data) || isValidString(data.meaningMl, 0, 180))
+        && isValidString(data.wordMl, 1, 100)
+        && isValidString(data.transliteration, 1, 120)
+        && isValidString(data.meaningEn, 1, 180)
+        && data.partOfSpeech in ['Noun', 'Verb', 'Adjective', 'Adverb', 'Phrase']
+        && isValidString(data.exampleMl, 0, 400)
+        && isValidString(data.exampleEn, 0, 400)
+        && isValidOptionalId(data.sourceLessonId)
+        && isValidString(data.sourceLabel, 0, 100)
+        && data.mastery in ['new', 'learning', 'mastered']
+        && isValidInt(data.reviewCount, 0, 10000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidVocabularyCreateKeys(data) {
+      return data.keys().hasAll([
+          'ownerId', 'wordMl', 'transliteration', 'meaningEn', 'partOfSpeech',
+          'exampleMl', 'exampleEn', 'sourceLessonId', 'sourceLabel',
+          'mastery', 'reviewCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'wordEn', 'definitionEn', 'meaningMl', 'wordMl',
+          'transliteration', 'meaningEn', 'partOfSpeech', 'exampleMl',
+          'exampleEn', 'sourceLessonId', 'sourceLabel', 'mastery',
+          'reviewCount', 'createdAt', 'updatedAt'
+        ]);
+    }
+
+    function isValidSrsReview(data, userId, reviewId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.itemId is string
+        && data.itemId == reviewId
+        && isValidId(data.itemId)
+        && data.itemType in ['vocab', 'sentence']
+        && isValidOptionalId(data.lessonId)
+        && data.rating in ['hard', 'good', 'easy']
+        && isValidString(data.nextReviewDate, 8, 16)
+        && data.nextReviewAt is int
+        && data.nextReviewAt >= 0
+        && data.nextReviewAt <= 4102444800000
+        && isValidInt(data.reviewCount, 1, 10000)
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0
+        && data.updatedAtMs <= 4102444800000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidSrsCreateKeys(data) {
+      return data.keys().hasAll([
+          'ownerId', 'itemId', 'itemType', 'lessonId', 'rating',
+          'nextReviewDate', 'nextReviewAt', 'reviewCount', 'updatedAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'itemId', 'itemType', 'lessonId', 'rating',
+          'nextReviewDate', 'nextReviewAt', 'reviewCount', 'updatedAtMs',
+          'createdAt', 'updatedAt'
+        ]);
+    }
+
+    function isValidLessonNote(data, userId, lessonId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.lessonId is string
+        && data.lessonId == lessonId
+        && isValidId(data.lessonId)
+        && isValidString(data.note, 0, 2000)
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0
+        && data.updatedAtMs <= 4102444800000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidLessonNoteCreateKeys(data) {
+      return data.keys().hasAll(['ownerId', 'lessonId', 'note', 'updatedAtMs', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'lessonId', 'note', 'updatedAtMs', 'createdAt', 'updatedAt']);
+    }
+
+    function isValidFavoriteWord(data, userId, wordId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.wordId is string
+        && data.wordId == wordId
+        && isValidId(data.wordId)
+        && data.isFavorite is bool
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0
+        && data.updatedAtMs <= 4102444800000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidFavoriteWordCreateKeys(data) {
+      return data.keys().hasAll(['ownerId', 'wordId', 'isFavorite', 'updatedAtMs', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'wordId', 'isFavorite', 'updatedAtMs', 'createdAt', 'updatedAt']);
+    }
+
+    // --- Collection: /users/{userId} (PII Isolated, No List) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && hasValidUserCreateKeys(incoming())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'dailyGoal', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['dailyGoal', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'streakCount', 'longestStreak', 'lastActiveDate', 'unlockedBadges', 'streakUpdatedAtMs', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/lessons/{lessonId} ---
+      match /lessons/{lessonId} {
+        allow get: if isValidId(userId)
+          && isValidId(lessonId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && hasValidLessonCreateKeys(incoming())
+          && isValidLesson(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userDocExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isValidLesson(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit content
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'titleMl', 'titleEn', 'source', 'category', 'level',
+              'publishedDate', 'readMinutes', 'imageKey', 'coverImageUrl', 'coverPrompt',
+              'summaryEn', 'bodyMl', 'bodyEn', 'svoMl', 'svoEn', 'lessonNumber',
+              'lessonLabel', 'grammarInsights', 'practiceItems',
+              'vocabTip', 'grammarNote', 'updatedAt'
+            ])
+            // Action: Update cover image
+            || incoming().diff(existing()).affectedKeys().hasOnly(['coverImageUrl', 'coverPrompt', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['coverImageUrl', 'updatedAt'])
+            // Action: Update SVO summary
+            || incoming().diff(existing()).affectedKeys().hasOnly(['svoMl', 'svoEn', 'updatedAt'])
+            // Action: Update grammar insights
+            || incoming().diff(existing()).affectedKeys().hasOnly(['grammarInsights', 'updatedAt'])
+            // Action: Update reading record / memorized status
+            || incoming().diff(existing()).affectedKeys().hasOnly(['readingDays', 'isMemorized', 'status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['readingDays', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['isMemorized', 'status', 'updatedAt'])
+            // Action: Bookmark / Save toggle
+            || incoming().diff(existing()).affectedKeys().hasOnly(['isSaved', 'updatedAt'])
+            // Action: Pin as Today's Lesson toggle
+            || incoming().diff(existing()).affectedKeys().hasOnly(['isTodayLesson', 'updatedAt'])
+            // Action: Update reading progress
+            || incoming().diff(existing()).affectedKeys().hasOnly(['completedSentences', 'status', 'updatedAt'])
+            // Action: Update grammar note
+            || incoming().diff(existing()).affectedKeys().hasOnly(['grammarNote', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Subcollection: /users/{userId}/vocabulary/{wordId} ---
+      match /vocabulary/{wordId} {
+        allow get: if isValidId(userId)
+          && isValidId(wordId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(wordId)
+          && hasValidVocabularyCreateKeys(incoming())
+          && isValidVocabularyWord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userDocExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(wordId)
+          && isValidVocabularyWord(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Review / Mastery update
+            incoming().diff(existing()).affectedKeys().hasOnly(['mastery', 'reviewCount', 'updatedAt'])
+            // Action: Edit card content
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'wordEn', 'definitionEn', 'meaningMl', 'wordMl', 'transliteration',
+              'meaningEn', 'partOfSpeech', 'exampleMl', 'exampleEn',
+              'sourceLabel', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(wordId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Subcollection: /users/{userId}/srsReviews/{reviewId} ---
+      match /srsReviews/{reviewId} {
+        allow get: if isValidId(userId)
+          && isValidId(reviewId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && hasValidSrsCreateKeys(incoming())
+          && isValidSrsReview(incoming(), userId, reviewId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userDocExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && isValidSrsReview(incoming(), userId, reviewId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().itemId == existing().itemId
+          && incoming().itemType == existing().itemType
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'lessonId', 'rating', 'nextReviewDate', 'nextReviewAt',
+            'reviewCount', 'updatedAtMs', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Subcollection: /users/{userId}/lessonNotes/{lessonId} ---
+      match /lessonNotes/{lessonId} {
+        allow get: if isValidId(userId)
+          && isValidId(lessonId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && hasValidLessonNoteCreateKeys(incoming())
+          && isValidLessonNote(incoming(), userId, lessonId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userDocExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isValidLessonNote(incoming(), userId, lessonId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().lessonId == existing().lessonId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAtMs', 'updatedAt']);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Subcollection: /users/{userId}/favoriteWords/{wordId} ---
+      match /favoriteWords/{wordId} {
+        allow get: if isValidId(userId)
+          && isValidId(wordId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(wordId)
+          && hasValidFavoriteWordCreateKeys(incoming())
+          && isValidFavoriteWord(incoming(), userId, wordId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userDocExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(wordId)
+          && isValidFavoriteWord(incoming(), userId, wordId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().wordId == existing().wordId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAtMs', 'updatedAt']);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(wordId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

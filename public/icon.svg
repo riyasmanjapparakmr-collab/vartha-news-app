@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0F6B5E" />
+  <rect x="44" y="44" width="424" height="424" rx="84" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4" />
+  <!-- Open editorial newspaper / book emblem -->
+  <path
+    d="M128 164C128 148.536 140.536 136 156 136H226C242.569 136 256 149.431 256 166V374C256 361.85 246.15 352 234 352H148C136.954 352 128 343.046 128 332V164Z"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M384 164C384 148.536 371.464 136 356 136H286C269.431 136 256 149.431 256 166V374C256 361.85 265.85 352 278 352H364C375.046 352 384 343.046 384 332V164Z"
+    fill="#E6F1EF"
+  />
+  <!-- Parallel English & Malayalam reading lines -->
+  <rect x="158" y="182" width="68" height="14" rx="7" fill="#0F6B5E" />
+  <rect x="158" y="216" width="68" height="10" rx="5" fill="#0F6B5E" fill-opacity="0.45" />
+  <rect x="158" y="244" width="54" height="10" rx="5" fill="#0F6B5E" fill-opacity="0.45" />
+  <rect x="158" y="272" width="64" height="10" rx="5" fill="#0F6B5E" fill-opacity="0.45" />
+  <rect x="158" y="300" width="46" height="10" rx="5" fill="#0F6B5E" fill-opacity="0.3" />
+  <rect x="286" y="182" width="68" height="14" rx="7" fill="#0B544A" />
+  <rect x="286" y="216" width="60" height="10" rx="5" fill="#0B544A" fill-opacity="0.45" />
+  <rect x="286" y="244" width="68" height="10" rx="5" fill="#0B544A" fill-opacity="0.45" />
+  <rect x="286" y="272" width="52" height="10" rx="5" fill="#0B544A" fill-opacity="0.45" />
+  <rect x="286" y="300" width="64" height="10" rx="5" fill="#0B544A" fill-opacity="0.3" />
+  <!-- Bookmark ribbon -->
+  <path d="M244 136H268V218L256 206L244 218V136Z" fill="#0B4F45" />
+</svg>

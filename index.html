@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"
+    />
+    <title>Vartha — English-Malayalam News Learning</title>
+    <meta
+      name="description"
+      content="A clean mobile-first English-Malayalam news learning app with Add News, Today's Lesson, Flashcards, and Saved Library."
+    />
+    <meta property="og:title" content="Vartha — English-Malayalam News Learning" />
+    <meta
+      property="og:description"
+      content="Learn English and Malayalam side by side through daily news headlines, parallel sentences, flashcards, grammar insights, and your saved library."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- PWA & Mobile Install Meta -->
+    <meta name="theme-color" content="#1B3B6F" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Vartha" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('vartha-theme');
+          if (t === 'dark' || t === 'sepia' || t === 'light') {
+            document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.style.colorScheme = t === 'dark' ? 'dark' : 'light';
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) {
+              m.setAttribute('content', t === 'dark' ? '#0F172A' : t === 'sepia' ? '#F5EFE0' : '#1B3B6F');
+            }
+          } else {
+            document.documentElement.setAttribute('data-theme', 'light');
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[var(--t-backdrop)] text-[var(--t-ink)] antialiased selection:bg-[var(--t-accent)]/20 selection:text-[var(--t-ink)]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

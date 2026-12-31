@@ -1,0 +1,6 @@
+{
+  "name": "Vartha — English-Malayalam News Learning",
+  "description": "A clean mobile-first English-Malayalam news learning app with Add News, Today's Lesson, Vocabulary, and Saved Library tabs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

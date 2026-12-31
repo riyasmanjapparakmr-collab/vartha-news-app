@@ -1,0 +1,273 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --t-backdrop: #edf1f6;
+  --t-canvas: #f7f9fc;
+  --t-surface: #ffffff;
+  --t-surface-subtle: #f2f5fa;
+  --t-surface-track: #e6ebf3;
+  --t-surface-header: rgba(255, 255, 255, 0.94);
+
+  --t-border: #dce3ee;
+  --t-border-subtle: #e9eef5;
+  --t-border-strong: #c2ccdc;
+
+  --t-ink: #0f1e36;
+  --t-ink-secondary: #2a3b54;
+  --t-ink-muted: #516078;
+  --t-ink-faint: #6b7a90;
+
+  /* Classic editorial deep blue + soft orange highlights */
+  --t-accent: #1b3b6f;
+  --t-accent-hover: #142d57;
+  --t-accent-on: #ffffff;
+  --t-accent-soft: #ebf0f8;
+  --t-accent-soft-hover: #dde6f4;
+  --t-accent-border: #c6d4ea;
+  --t-accent-ink: #16325f;
+
+  --t-warm-accent: #d97036;
+  --t-warm-soft: #fdf1ea;
+  --t-warm-border: #f4ceb6;
+  --t-warm-ink: #9c471b;
+
+  --t-danger-soft: #fef2f2;
+  --t-danger-ink: #991b1b;
+  --t-danger-solid: #b91c1c;
+  --t-danger-border: #dc2626;
+
+  --t-success-soft: #ecfdf3;
+  --t-success-border: #a7e3be;
+  --t-success-ink: #166534;
+  --t-success-solid: #15803d;
+
+  --t-toast-bg: #0f1e36;
+  --t-toast-ink: #ffffff;
+
+  --t-scrim: rgba(15, 30, 54, 0.45);
+  --t-shell-shadow: 0 20px 50px rgba(15, 30, 54, 0.08);
+}
+
+[data-theme="dark"] {
+  --t-backdrop: #090e17;
+  --t-canvas: #0f172a;
+  --t-surface: #182336;
+  --t-surface-subtle: #131c2e;
+  --t-surface-track: #223047;
+  --t-surface-header: rgba(24, 35, 54, 0.94);
+
+  --t-border: #2a384f;
+  --t-border-subtle: #222f44;
+  --t-border-strong: #3d4f6b;
+
+  --t-ink: #f8fafc;
+  --t-ink-secondary: #e2e8f0;
+  --t-ink-muted: #b4c2d6;
+  --t-ink-faint: #8fa0b8;
+
+  /* Crisp night-reading slate blue + gentle amber-orange */
+  --t-accent: #60a5fa;
+  --t-accent-hover: #93c5fd;
+  --t-accent-on: #0b1220;
+  --t-accent-soft: #1f3350;
+  --t-accent-soft-hover: #284166;
+  --t-accent-border: #385885;
+  --t-accent-ink: #bfdbfe;
+
+  --t-warm-accent: #f59e6b;
+  --t-warm-soft: #2e2017;
+  --t-warm-border: #593a27;
+  --t-warm-ink: #fbd0b0;
+
+  --t-danger-soft: #36191d;
+  --t-danger-ink: #fca5a5;
+  --t-danger-solid: #dc2626;
+  --t-danger-border: #f87171;
+
+  --t-success-soft: #132c22;
+  --t-success-border: #275e44;
+  --t-success-ink: #86efac;
+  --t-success-solid: #22c55e;
+
+  --t-toast-bg: #e2e8f0;
+  --t-toast-ink: #0f172a;
+
+  --t-scrim: rgba(2, 6, 16, 0.68);
+  --t-shell-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="sepia"] {
+  --t-backdrop: #e6dbc4;
+  --t-canvas: #f5efe0;
+  --t-surface: #fbf7ee;
+  --t-surface-subtle: #eee5d0;
+  --t-surface-track: #e4d9c0;
+  --t-surface-header: rgba(251, 247, 238, 0.94);
+
+  --t-border: #ddd0b4;
+  --t-border-subtle: #e7dcc4;
+  --t-border-strong: #c5b494;
+
+  --t-ink: #2c2117;
+  --t-ink-secondary: #473626;
+  --t-ink-muted: #69533d;
+  --t-ink-faint: #826a52;
+
+  /* Classic ink-blue & warm terracotta newspaper feel */
+  --t-accent: #294a68;
+  --t-accent-hover: #1e374f;
+  --t-accent-on: #fbf7ee;
+  --t-accent-soft: #ebe2ce;
+  --t-accent-soft-hover: #e1d5bc;
+  --t-accent-border: #c9b99b;
+  --t-accent-ink: #1f3b54;
+
+  --t-warm-accent: #b85a28;
+  --t-warm-soft: #f2e2d1;
+  --t-warm-border: #dfb996;
+  --t-warm-ink: #8a3f18;
+
+  --t-danger-soft: #f7e2de;
+  --t-danger-ink: #8c2318;
+  --t-danger-solid: #b23224;
+  --t-danger-border: #b23224;
+
+  --t-success-soft: #e6efe2;
+  --t-success-border: #b2cba8;
+  --t-success-ink: #2a5528;
+  --t-success-solid: #2f6b2c;
+
+  --t-toast-bg: #2c2117;
+  --t-toast-ink: #fbf7ee;
+
+  --t-scrim: rgba(44, 33, 23, 0.45);
+  --t-shell-shadow: 0 20px 50px rgba(44, 33, 23, 0.12);
+}
+
+@theme {
+  --font-display: "Fraunces", "Noto Sans Malayalam", Georgia, serif;
+  --font-sans: "DM Sans", "Noto Sans Malayalam", system-ui, -apple-system, sans-serif;
+  --font-malayalam: "Noto Sans Malayalam", "DM Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--t-canvas);
+  --color-surface: var(--t-surface);
+  --color-ink: var(--t-ink);
+  --color-ink-muted: var(--t-ink-muted);
+  --color-accent: var(--t-accent);
+  --color-accent-hover: var(--t-accent-hover);
+  --color-accent-soft: var(--t-accent-soft);
+  --color-hairline: var(--t-border);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--t-backdrop);
+    color: var(--t-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--t-backdrop);
+    color: var(--t-ink);
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  .font-ml {
+    font-family: var(--font-malayalam);
+    line-height: 1.85;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  input,
+  textarea,
+  select {
+    background-color: var(--t-surface);
+    color: var(--t-ink);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--t-ink-faint);
+  }
+}
+
+/* Gentle compositor-only motion for tab transitions and bottom sheet */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0.6;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-panel {
+  animation: fadeSlideUp 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-sheet {
+  animation: sheetSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.flip-scene {
+  perspective: 1200px;
+}
+
+.flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-panel,
+  .animate-sheet,
+  .flip-card {
+    animation: none;
+    transition: none;
+  }
+}
