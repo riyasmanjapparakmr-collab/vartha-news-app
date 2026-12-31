@@ -7,7 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
-    base: '/vartha-news-app/',
+    base:  '/',
     plugins: [
       react(),
       tailwindcss(),
@@ -21,7 +21,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/vartha-news-app/',
+          id: '/',
           name: 'Vartha — English-Malayalam News Learning',
           short_name: 'Vartha',
           description:
@@ -30,8 +30,8 @@ export default defineConfig(() => {
           background_color: '#F7F9FC',
           display: 'standalone',
           orientation: 'portrait',
-          start_url: '/vartha-news-app/',
-          scope: '/vartha-news-app/',
+          start_url: '/',
+          scope: '/',
           icons: [
             {
               src: 'pwa-192x192.png',
