@@ -990,7 +990,7 @@ async function startServer() {
     // Vite 8 still calls transport.connect() inside /@vite/client even when hmr/ws
     // are false, which throws "WebSocket closed without opened." in this environment.
     // Keep all /@vite/client exports (updateStyle, createHotContext, etc.) intact.
-    app.get('/@vite/client', async (_req, res, next) => {
+    app.get(['/@vite/client', '/vartha-news-app/@vite/client'], async (_req, res, next) => {
       try {
         const result = await vite.transformRequest('/@vite/client');
         if (!result?.code) {

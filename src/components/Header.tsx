@@ -58,7 +58,7 @@ export function Header({
             className="flex items-center gap-2 min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--t-accent)] rounded-sm"
           >
             <img
-              src="/icon.svg"
+              src={`${import.meta.env.BASE_URL}icon.svg`}
               alt=""
               width={26}
               height={26}
