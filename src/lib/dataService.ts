@@ -249,11 +249,15 @@ export async function fetchUserLessonProgress(
 }
 
 export async function fetchMergedLessons(uid: string): Promise<NewsLesson[]> {
-  const [publicLessons, personalLessons, progressMap] = await Promise.all([
+  const [pubRes, persRes, progRes] = await Promise.allSettled([
     fetchPublicLessons(),
     fetchUserLessons(uid),
     fetchUserLessonProgress(uid),
   ]);
+
+  const publicLessons = pubRes.status === 'fulfilled' ? pubRes.value : [];
+  const personalLessons = persRes.status === 'fulfilled' ? persRes.value : [];
+  const progressMap = progRes.status === 'fulfilled' ? progRes.value : {};
 
   const mergedPublic: NewsLesson[] = publicLessons.map((lesson) => {
     const progress = progressMap[lesson.id];
