@@ -313,12 +313,7 @@ service cloud.firestore {
 
     // --- Collection: /lessons/{lessonId} (Public Daily News; Admin Write Only) ---
     match /lessons/{lessonId} {
-      allow get: if isValidId(lessonId)
-        && isSignedIn()
-        && (existing().visibility == 'public' || isAdmin());
-
-      allow list: if isSignedIn()
-        && (existing().visibility == 'public' || isAdmin());
+     allow get, list: if isSignedIn();
 
       allow create: if isAdmin()
         && isValidId(lessonId)
