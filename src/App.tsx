@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   type AppTab,
+  isAdminEmail,
+  isPublicLesson,
   type LessonStatus,
   makeSafeId,
   type MasteryLevel,
@@ -18,9 +20,9 @@ import {
   deleteLessonRecord,
   deleteVocabularyRecord,
   ensureUserProfile,
+  fetchMergedLessons,
   fetchUserFavoriteWords,
   fetchUserLessonNotes,
-  fetchUserLessons,
   fetchUserSrsReviews,
   fetchUserVocabulary,
   loadStarterPackToFirestore,
@@ -174,7 +176,7 @@ function VarthaWorkspace() {
 
         const [remoteLessons, remoteVocab, remoteSrs, remoteNotes, remoteFavorites] =
           await Promise.all([
-            fetchUserLessons(nextUser.uid),
+            fetchMergedLessons(nextUser.uid),
             fetchUserVocabulary(nextUser.uid),
             fetchUserSrsReviews(nextUser.uid),
             fetchUserLessonNotes(nextUser.uid),
@@ -256,10 +258,13 @@ function VarthaWorkspace() {
     return lessons.find((l) => l.isTodayLesson) || lessons[0] || null;
   }, [lessons, selectedLessonId]);
 
-  const currentTodayLessonId = useMemo(
-    () => lessons.find((l) => l.isTodayLesson)?.id,
+  const isAdmin = useMemo(() => isAdminEmail(user?.email), [user?.email]);
+
+  const currentTodayLesson = useMemo(
+    () => lessons.find((l) => l.isTodayLesson) || null,
     [lessons]
   );
+  const currentTodayLessonId = currentTodayLesson?.id;
 
   const dueReview = useMemo(
     () => buildDueReviewItems(lessons, vocabulary, srsMap),
@@ -381,7 +386,7 @@ function VarthaWorkspace() {
     try {
       const seeded = await loadStarterPackToFirestore(user.uid);
       const [remoteLessons, remoteVocab] = await Promise.all([
-        fetchUserLessons(user.uid),
+        fetchMergedLessons(user.uid),
         fetchUserVocabulary(user.uid),
       ]);
       const finalLessons = remoteLessons.length > 0 ? remoteLessons : seeded.lessons;
@@ -408,7 +413,11 @@ function VarthaWorkspace() {
       const created = await createLessonRecord(
         user.uid,
         lessonInput,
-        currentTodayLessonId
+        currentTodayLessonId,
+        {
+          isAdmin,
+          currentTodayIsPublic: isPublicLesson(currentTodayLesson),
+        }
       );
       setLessons((prev) => {
         const cleaned = created.isTodayLesson
@@ -426,10 +435,11 @@ function VarthaWorkspace() {
       }
       setSelectedLessonId(created.id);
       setActiveTab('today');
+      const label = created.visibility === 'public' ? 'Public Daily News published' : 'Lesson saved to cloud';
       showToast(
         extraVocabulary.length > 0
-          ? `Lesson & ${extraVocabulary.length} words saved`
-          : 'Lesson saved to cloud'
+          ? `${label} & ${extraVocabulary.length} words`
+          : label
       );
       return;
     }
@@ -469,19 +479,25 @@ function VarthaWorkspace() {
       prev.map((l) => (l.id === lesson.id ? { ...l, isSaved: nextSaved } : l))
     );
     if (user) {
-      await toggleLessonSaved(user.uid, lesson.id, nextSaved);
+      await toggleLessonSaved(user.uid, lesson.id, nextSaved, isPublicLesson(lesson), lesson);
     }
     showToast(nextSaved ? 'Saved to library' : 'Removed from saved');
   };
 
   const handlePinToday = async (lesson: NewsLesson) => {
-    const previousId = currentTodayLessonId;
+    const previousLesson = currentTodayLesson;
+    const previousId = previousLesson?.id;
     setLessons((prev) =>
       prev.map((l) => ({ ...l, isTodayLesson: l.id === lesson.id }))
     );
     setSelectedLessonId(lesson.id);
     if (user) {
-      await pinTodayLesson(user.uid, lesson.id, previousId);
+      await pinTodayLesson(user.uid, lesson.id, previousId, {
+        nextIsPublic: isPublicLesson(lesson),
+        previousIsPublic: isPublicLesson(previousLesson),
+        nextLesson: lesson,
+        previousLesson: previousLesson || undefined,
+      });
     }
     setActiveTab('today');
     showToast("Pinned as Today's Lesson");
@@ -508,7 +524,14 @@ function VarthaWorkspace() {
       )
     );
     if (user) {
-      await updateLessonProgress(user.uid, lesson.id, completedCount, status);
+      await updateLessonProgress(
+        user.uid,
+        lesson.id,
+        completedCount,
+        status,
+        isPublicLesson(lesson),
+        lesson
+      );
     }
     if (status === 'completed' && !wasCompleted) {
       handleRecordActivity(1);
@@ -520,7 +543,13 @@ function VarthaWorkspace() {
       prev.map((l) => (l.id === lesson.id ? { ...l, grammarNote } : l))
     );
     if (user) {
-      await updateLessonGrammarNote(user.uid, lesson.id, grammarNote);
+      await updateLessonGrammarNote(
+        user.uid,
+        lesson.id,
+        grammarNote,
+        isPublicLesson(lesson),
+        isAdmin
+      );
     }
     showToast('Grammar note saved');
   };
@@ -534,7 +563,14 @@ function VarthaWorkspace() {
       prev.map((l) => (l.id === lesson.id ? { ...l, svoEn, svoMl } : l))
     );
     if (user) {
-      await updateLessonSvoSummary(user.uid, lesson.id, svoEn, svoMl);
+      await updateLessonSvoSummary(
+        user.uid,
+        lesson.id,
+        svoEn,
+        svoMl,
+        isPublicLesson(lesson),
+        isAdmin
+      );
     }
     showToast('4-sentence SVO summary updated');
   };
@@ -547,7 +583,13 @@ function VarthaWorkspace() {
       prev.map((l) => (l.id === lesson.id ? { ...l, grammarInsights } : l))
     );
     if (user) {
-      await updateLessonGrammarInsights(user.uid, lesson.id, grammarInsights);
+      await updateLessonGrammarInsights(
+        user.uid,
+        lesson.id,
+        grammarInsights,
+        isPublicLesson(lesson),
+        isAdmin
+      );
     }
     showToast('Grammar insights updated');
   };
@@ -568,7 +610,14 @@ function VarthaWorkspace() {
       )
     );
     if (user) {
-      await updateLessonMemorized(user.uid, lesson.id, nextMemorized, nextStatus);
+      await updateLessonMemorized(
+        user.uid,
+        lesson.id,
+        nextMemorized,
+        nextStatus,
+        isPublicLesson(lesson),
+        lesson
+      );
     }
     if (nextMemorized && !wasCompleted) {
       handleRecordActivity(1);
@@ -583,18 +632,29 @@ function VarthaWorkspace() {
       prev.map((l) => (l.id === lesson.id ? { ...l, readingDays: safeDays } : l))
     );
     if (user) {
-      await updateLessonReadingDays(user.uid, lesson.id, safeDays);
+      await updateLessonReadingDays(
+        user.uid,
+        lesson.id,
+        safeDays,
+        isPublicLesson(lesson),
+        lesson
+      );
     }
   };
 
   const handleDeleteLesson = async (lesson: NewsLesson) => {
+    const isPub = isPublicLesson(lesson);
+    if (isPub && !isAdmin) {
+      showToast('Only the admin can delete public Daily News lessons');
+      return;
+    }
     setLessons((prev) => prev.filter((l) => l.id !== lesson.id));
     if (selectedLessonId === lesson.id) {
       const remaining = lessons.filter((l) => l.id !== lesson.id);
       setSelectedLessonId(remaining[0]?.id ?? null);
     }
     if (user) {
-      await deleteLessonRecord(user.uid, lesson.id);
+      await deleteLessonRecord(user.uid, lesson.id, isPub, isAdmin);
     }
     showToast('Lesson deleted');
   };
@@ -857,6 +917,7 @@ function VarthaWorkspace() {
         ) : activeTab === 'add' ? (
           <AddNewsView
             isSignedIn={Boolean(user)}
+            isAdmin={isAdmin}
             onRequireAuth={() => setAccountOpen(true)}
             onCreateLesson={handleCreateLesson}
           />
@@ -885,6 +946,7 @@ function VarthaWorkspace() {
           <SavedLibraryView
             lessons={lessons}
             isSignedIn={Boolean(user)}
+            isAdmin={isAdmin}
             streak={streak}
             onOpenLesson={(lesson) => {
               speech.stop();
