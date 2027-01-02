@@ -13,6 +13,7 @@ import {
   buildParallelSentences,
   formatLessonBadge,
   formatReadableDate,
+  isPublicLesson,
   LESSON_CATEGORIES,
   LESSON_GOAL_TOTAL,
   type LessonCategory,
@@ -28,6 +29,7 @@ type SortMode = 'number' | 'recent';
 interface SavedLibraryViewProps {
   lessons: NewsLesson[];
   isSignedIn: boolean;
+  isAdmin?: boolean;
   streak: StreakState;
   onOpenLesson: (lesson: NewsLesson) => void;
   onToggleSave: (lesson: NewsLesson) => Promise<void>;
@@ -42,6 +44,7 @@ interface SavedLibraryViewProps {
 export function SavedLibraryView({
   lessons,
   isSignedIn,
+  isAdmin = false,
   streak,
   onOpenLesson,
   onToggleSave,
@@ -288,6 +291,15 @@ export function SavedLibraryView({
                         {formatLessonBadge(item.lessonNumber)}
                       </span>
                     )}
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md border font-mono text-[10px] font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 ${
+                        isPublicLesson(item)
+                          ? 'bg-[var(--t-accent-soft)] border-[var(--t-accent)]/25 text-[var(--t-accent)]'
+                          : 'bg-[var(--t-surface-track)] border-[var(--t-border)] text-[var(--t-ink-muted)]'
+                      }`}
+                    >
+                      {isPublicLesson(item) ? 'Daily News' : 'Personal'}
+                    </span>
                     <p className="text-xs text-[var(--t-ink-muted)] leading-snug">
                       <span className="font-medium text-[var(--t-ink-secondary)]">
                         {item.category}
@@ -461,15 +473,17 @@ export function SavedLibraryView({
                           />
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(item.id)}
-                          aria-label="Delete lesson"
-                          title="Delete lesson"
-                          className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--t-ink-faint)] hover:text-[var(--t-danger-ink)] hover:bg-[var(--t-danger-soft)] transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {(!isPublicLesson(item) || isAdmin) && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(item.id)}
+                            aria-label="Delete lesson"
+                            title="Delete lesson"
+                            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--t-ink-faint)] hover:text-[var(--t-danger-ink)] hover:bg-[var(--t-danger-soft)] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
