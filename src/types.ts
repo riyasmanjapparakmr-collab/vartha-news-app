@@ -26,6 +26,10 @@ export type MasteryLevel = 'new' | 'learning' | 'mastered';
 
 export type PracticeType = 'speaking' | 'writing' | 'reporting' | 'comprehension';
 
+export type LessonVisibility = 'public' | 'personal';
+
+export const ADMIN_EMAIL = 'riyasmanjappara.kmr@gmail.com';
+
 export const LESSON_CATEGORIES: LessonCategory[] = [
   'Kerala',
   'Economy',
@@ -173,8 +177,32 @@ export interface NewsLesson {
   isTodayLesson: boolean;
   completedSentences: number;
   status: LessonStatus;
+  visibility?: LessonVisibility;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface LessonProgressRecord {
+  ownerId?: string;
+  lessonId: string;
+  completedSentences: number;
+  readingDays: number;
+  isMemorized: boolean;
+  isSaved: boolean;
+  isTodayLesson: boolean;
+  status: LessonStatus;
+  updatedAtMs: number;
+}
+
+export function isAdminEmail(email?: string | null): boolean {
+  return Boolean(email && email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase());
+}
+
+export function isPublicLesson(lesson?: NewsLesson | null): boolean {
+  if (!lesson) return false;
+  if (lesson.visibility === 'public') return true;
+  if (lesson.visibility === 'personal') return false;
+  return String(lesson.id || '').startsWith('starter-');
 }
 
 export interface VocabularyWord {
