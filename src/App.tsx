@@ -171,11 +171,16 @@ function VarthaWorkspace() {
 
       setDataLoading(true);
       try {
-        const userProfile = await ensureUserProfile(nextUser);
-        setProfile(userProfile);
+        let userProfile: UserProfile | null = null;
+        try {
+          userProfile = await ensureUserProfile(nextUser);
+          setProfile(userProfile);
+        } catch (profileErr) {
+          console.error('Profile sync failed:', profileErr);
+        }
 
-        const [remoteLessons, remoteVocab, remoteSrs, remoteNotes, remoteFavorites] =
-          await Promise.all([
+        const [lessonsRes, vocabRes, srsRes, notesRes, favRes] =
+          await Promise.allSettled([
             fetchMergedLessons(nextUser.uid),
             fetchUserVocabulary(nextUser.uid),
             fetchUserSrsReviews(nextUser.uid),
@@ -183,8 +188,23 @@ function VarthaWorkspace() {
             fetchUserFavoriteWords(nextUser.uid),
           ]);
 
-        setLessons(remoteLessons);
+        const remoteLessons = lessonsRes.status === 'fulfilled' ? lessonsRes.value : [];
+        const remoteVocab = vocabRes.status === 'fulfilled' ? vocabRes.value : [];
+        const remoteSrs = srsRes.status === 'fulfilled' ? srsRes.value : {};
+        const remoteNotes = notesRes.status === 'fulfilled' ? notesRes.value : {};
+        const remoteFavorites = favRes.status === 'fulfilled' ? favRes.value : {};
+
+        console.log('APP LESSONS RESULT:', lessonsRes);
+        console.log('APP VOCAB RESULT:', vocabRes);
+
+        if (remoteLessons.length > 0) {
+          setLessons(remoteLessons);
+          const todayPick =
+            remoteLessons.find((l) => l.isTodayLesson) || remoteLessons[0] || null;
+          setSelectedLessonId(todayPick ? todayPick.id : null);
+        }
         setVocabulary(remoteVocab);
+
         const mergedSrs = mergeSrsMaps(loadLocalSrsMap(), remoteSrs);
         saveLocalSrsMap(mergedSrs);
         setSrsMap(mergedSrs);
@@ -200,44 +220,42 @@ function VarthaWorkspace() {
         saveLocalFavoriteWords(mergedFavorites);
         setFavoriteWordsMap(mergedFavorites);
 
-        const remoteStreak: StreakState = {
-          streakCount: Number(userProfile.streakCount) || 0,
-          longestStreak: Number(userProfile.longestStreak) || 0,
-          lastActiveDate: userProfile.lastActiveDate || '',
-          unlockedBadges: sanitizeBadges(userProfile.unlockedBadges),
-          updatedAtMs: Number(userProfile.streakUpdatedAtMs) || 0,
-        };
-        const mergedStreak = mergeStreakStates(loadLocalStreak(), remoteStreak);
-        const completedTotal = remoteLessons.filter(
-          (l) => l.status === 'completed' || l.isMemorized
-        ).length;
-        const badgesChecked = computeUnlockedBadges(
-          mergedStreak.unlockedBadges,
-          mergedStreak.longestStreak,
-          getEffectiveStreak(mergedStreak),
-          completedTotal
-        );
-        const finalStreak: StreakState = {
-          ...mergedStreak,
-          unlockedBadges: badgesChecked,
-        };
-        saveLocalStreak(finalStreak);
-        setStreak(finalStreak);
+        if (userProfile) {
+          const remoteStreak: StreakState = {
+            streakCount: Number(userProfile.streakCount) || 0,
+            longestStreak: Number(userProfile.longestStreak) || 0,
+            lastActiveDate: userProfile.lastActiveDate || '',
+            unlockedBadges: sanitizeBadges(userProfile.unlockedBadges),
+            updatedAtMs: Number(userProfile.streakUpdatedAtMs) || 0,
+          };
+          const mergedStreak = mergeStreakStates(loadLocalStreak(), remoteStreak);
+          const completedTotal = remoteLessons.filter(
+            (l) => l.status === 'completed' || l.isMemorized
+          ).length;
+          const badgesChecked = computeUnlockedBadges(
+            mergedStreak.unlockedBadges,
+            mergedStreak.longestStreak,
+            getEffectiveStreak(mergedStreak),
+            completedTotal
+          );
+          const finalStreak: StreakState = {
+            ...mergedStreak,
+            unlockedBadges: badgesChecked,
+          };
+          saveLocalStreak(finalStreak);
+          setStreak(finalStreak);
 
-        const needsRemoteStreakSync =
-          finalStreak.streakCount !== remoteStreak.streakCount ||
-          finalStreak.longestStreak !== remoteStreak.longestStreak ||
-          finalStreak.lastActiveDate !== remoteStreak.lastActiveDate ||
-          finalStreak.unlockedBadges.join(',') !== remoteStreak.unlockedBadges.join(',');
-        if (needsRemoteStreakSync) {
-          updateUserStreakState(nextUser.uid, finalStreak).catch(() => {
-            // Keep local streak state if cloud sync is temporarily offline
-          });
+          const needsRemoteStreakSync =
+            finalStreak.streakCount !== remoteStreak.streakCount ||
+            finalStreak.longestStreak !== remoteStreak.longestStreak ||
+            finalStreak.lastActiveDate !== remoteStreak.lastActiveDate ||
+            finalStreak.unlockedBadges.join(',') !== remoteStreak.unlockedBadges.join(',');
+          if (needsRemoteStreakSync) {
+            updateUserStreakState(nextUser.uid, finalStreak).catch(() => {
+              // Keep local streak state if cloud sync is temporarily offline
+            });
+          }
         }
-
-        const todayPick =
-          remoteLessons.find((l) => l.isTodayLesson) || remoteLessons[0] || null;
-        setSelectedLessonId(todayPick ? todayPick.id : null);
       } catch (err) {
         console.error('Failed to sync account data:', err);
         setAuthError('Could not load your saved cloud library.');
