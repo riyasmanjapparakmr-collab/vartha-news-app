@@ -16,11 +16,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 export const db = initializeFirestore(
   app,
-  {
-    // Default auto-detection still tries streaming WebChannel first and can stall
-    // for 10s behind buffering proxies, firewalls, or restricted iframe networks.
-    experimentalForceLongPolling: true,
-  },
+  {},
   firebaseConfig.firestoreDatabaseId
 );
 export const auth = getAuth(app);
