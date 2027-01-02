@@ -44,6 +44,11 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isVerified()
+        && request.auth.token.email == 'riyasmanjappara.kmr@gmail.com';
+    }
+
     function userDocExists(userId) {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
@@ -135,6 +140,7 @@ service cloud.firestore {
         && data.isSaved is bool
         && data.isTodayLesson is bool
         && isValidInt(data.completedSentences, 0, 200)
+        && (!('visibility' in data) || data.visibility in ['public', 'personal'])
         && data.status in ['unread', 'reading', 'completed']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -153,7 +159,7 @@ service cloud.firestore {
           'summaryEn', 'bodyMl', 'bodyEn', 'svoMl', 'svoEn', 'lessonNumber',
           'lessonLabel', 'readingDays', 'isMemorized', 'grammarInsights',
           'practiceItems', 'vocabTip', 'grammarNote', 'isSaved', 'isTodayLesson',
-          'completedSentences', 'status', 'createdAt', 'updatedAt'
+          'completedSentences', 'status', 'visibility', 'createdAt', 'updatedAt'
         ]);
     }
 
@@ -271,6 +277,85 @@ service cloud.firestore {
         && data.keys().hasOnly(['ownerId', 'wordId', 'isFavorite', 'updatedAtMs', 'createdAt', 'updatedAt']);
     }
 
+    function isValidLessonProgress(data, userId, lessonId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.lessonId is string
+        && data.lessonId == lessonId
+        && isValidId(data.lessonId)
+        && isValidInt(data.completedSentences, 0, 200)
+        && isValidInt(data.readingDays, 0, 30)
+        && data.isMemorized is bool
+        && data.isSaved is bool
+        && data.isTodayLesson is bool
+        && data.status in ['unread', 'reading', 'completed']
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0
+        && data.updatedAtMs <= 4102444800000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidLessonProgressCreateKeys(data) {
+      return data.keys().hasAll([
+          'ownerId', 'lessonId', 'completedSentences', 'readingDays',
+          'isMemorized', 'isSaved', 'isTodayLesson', 'status',
+          'updatedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'lessonId', 'completedSentences', 'readingDays',
+          'isMemorized', 'isSaved', 'isTodayLesson', 'status',
+          'updatedAtMs', 'createdAt', 'updatedAt'
+        ]);
+    }
+
+    // --- Collection: /lessons/{lessonId} (Public Daily News; Admin Write Only) ---
+    match /lessons/{lessonId} {
+      allow get: if isValidId(lessonId)
+        && isSignedIn()
+        && (existing().visibility == 'public' || isAdmin());
+
+      allow list: if isSignedIn()
+        && (existing().visibility == 'public' || isAdmin());
+
+      allow create: if isAdmin()
+        && isValidId(lessonId)
+        && hasValidLessonCreateKeys(incoming())
+        && isValidLesson(incoming(), request.auth.uid)
+        && incoming().visibility == 'public'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(lessonId)
+        && isValidLesson(incoming(), existing().ownerId)
+        && incoming().visibility == 'public'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'titleMl', 'titleEn', 'source', 'category', 'level',
+            'publishedDate', 'readMinutes', 'imageKey', 'coverImageUrl', 'coverPrompt',
+            'summaryEn', 'bodyMl', 'bodyEn', 'svoMl', 'svoEn', 'lessonNumber',
+            'lessonLabel', 'grammarInsights', 'practiceItems',
+            'vocabTip', 'grammarNote', 'visibility', 'isSaved', 'isTodayLesson', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['svoMl', 'svoEn', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['grammarInsights', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['isTodayLesson', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['isSaved', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['readingDays', 'isMemorized', 'status', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['completedSentences', 'status', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['grammarNote', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin()
+        && isValidId(lessonId);
+    }
+
     // --- Collection: /users/{userId} (PII Isolated, No List) ---
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -314,6 +399,7 @@ service cloud.firestore {
           && isValidId(lessonId)
           && hasValidLessonCreateKeys(incoming())
           && isValidLesson(incoming(), userId)
+          && (!('visibility' in incoming()) || incoming().visibility == 'personal')
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && userDocExists(userId);
@@ -355,6 +441,45 @@ service cloud.firestore {
             // Action: Update grammar note
             || incoming().diff(existing()).affectedKeys().hasOnly(['grammarNote', 'updatedAt'])
           );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Subcollection: /users/{userId}/lessonProgress/{lessonId} (Private progress for public/any lessons) ---
+      match /lessonProgress/{lessonId} {
+        allow get: if isValidId(userId)
+          && isValidId(lessonId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && hasValidLessonProgressCreateKeys(incoming())
+          && isValidLessonProgress(incoming(), userId, lessonId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userDocExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isValidLessonProgress(incoming(), userId, lessonId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().lessonId == existing().lessonId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'completedSentences', 'readingDays', 'isMemorized', 'isSaved',
+            'isTodayLesson', 'status', 'updatedAtMs', 'updatedAt'
+          ]);
 
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)
