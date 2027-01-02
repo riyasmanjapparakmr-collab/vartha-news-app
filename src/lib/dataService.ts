@@ -18,7 +18,9 @@ import {
   clampString,
   FIELD_LIMITS,
   ID_PATTERN,
+  type LessonProgressRecord,
   type LessonStatus,
+  type LessonVisibility,
   makeSafeId,
   type MasteryLevel,
   type NewsLesson,
@@ -141,6 +143,49 @@ export async function updateUserStreakState(
   }
 }
 
+function sortLessonsByRecency(list: NewsLesson[]): NewsLesson[] {
+  const toMs = (v: unknown): number => {
+    if (!v) return 0;
+    if (typeof v === 'number') return v;
+    if (typeof v === 'object' && v !== null) {
+      const obj = v as { toMillis?: () => number; seconds?: number };
+      if (typeof obj.toMillis === 'function') return obj.toMillis();
+      if (typeof obj.seconds === 'number') return obj.seconds * 1000;
+    }
+    if (typeof v === 'string') {
+      const parsed = Date.parse(v);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    }
+    return 0;
+  };
+  return [...list].sort((a, b) => {
+    const diff = toMs(b.updatedAt) - toMs(a.updatedAt);
+    if (diff !== 0) return diff;
+    return String(b.publishedDate || '').localeCompare(String(a.publishedDate || ''));
+  });
+}
+
+export async function fetchPublicLessons(): Promise<NewsLesson[]> {
+  const path = 'lessons';
+  try {
+    const q = query(
+      collection(db, 'lessons'),
+      where('visibility', '==', 'public'),
+      limit(150)
+    );
+    const snapshot = await getDocs(q);
+    return sortLessonsByRecency(
+      snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<NewsLesson, 'id'>),
+        id: d.id,
+        visibility: 'public' as LessonVisibility,
+      }))
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
 export async function fetchUserLessons(uid: string): Promise<NewsLesson[]> {
   const safeUid = assertSafeId(uid);
   const path = `users/${safeUid}/lessons`;
@@ -155,9 +200,137 @@ export async function fetchUserLessons(uid: string): Promise<NewsLesson[]> {
     return snapshot.docs.map((d) => ({
       ...(d.data() as Omit<NewsLesson, 'id'>),
       id: d.id,
+      visibility: 'personal' as LessonVisibility,
     }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchUserLessonProgress(
+  uid: string
+): Promise<Record<string, LessonProgressRecord>> {
+  const safeUid = assertSafeId(uid);
+  const path = `users/${safeUid}/lessonProgress`;
+  try {
+    const q = query(
+      collection(db, 'users', safeUid, 'lessonProgress'),
+      where('ownerId', '==', safeUid),
+      limit(300)
+    );
+    const snapshot = await getDocs(q);
+    const map: Record<string, LessonProgressRecord> = {};
+    snapshot.docs.forEach((d) => {
+      const data = d.data() as Partial<LessonProgressRecord>;
+      const lessonId = typeof data.lessonId === 'string' ? data.lessonId : d.id;
+      map[lessonId] = {
+        ownerId: data.ownerId || safeUid,
+        lessonId,
+        completedSentences: Math.min(
+          FIELD_LIMITS.completedSentencesMax,
+          Math.max(0, Number(data.completedSentences) || 0)
+        ),
+        readingDays: Math.min(
+          FIELD_LIMITS.readingDaysMax,
+          Math.max(0, Number(data.readingDays) || 0)
+        ),
+        isMemorized: Boolean(data.isMemorized),
+        isSaved: Boolean(data.isSaved),
+        isTodayLesson: Boolean(data.isTodayLesson),
+        status:
+          data.status === 'completed' || data.status === 'reading' ? data.status : 'unread',
+        updatedAtMs: Number(data.updatedAtMs) || 0,
+      };
+    });
+    return map;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchMergedLessons(uid: string): Promise<NewsLesson[]> {
+  const [publicLessons, personalLessons, progressMap] = await Promise.all([
+    fetchPublicLessons(),
+    fetchUserLessons(uid),
+    fetchUserLessonProgress(uid),
+  ]);
+
+  const mergedPublic: NewsLesson[] = publicLessons.map((lesson) => {
+    const progress = progressMap[lesson.id];
+    if (!progress) {
+      return {
+        ...lesson,
+        visibility: 'public',
+        completedSentences: 0,
+        readingDays: 0,
+        isMemorized: false,
+        isSaved: false,
+        isTodayLesson: false,
+        status: 'unread',
+      };
+    }
+    return {
+      ...lesson,
+      visibility: 'public',
+      completedSentences: progress.completedSentences,
+      readingDays: progress.readingDays,
+      isMemorized: progress.isMemorized,
+      isSaved: progress.isSaved,
+      isTodayLesson: progress.isTodayLesson,
+      status: progress.status,
+    };
+  });
+
+  const mergedMap = new Map<string, NewsLesson>();
+  for (const l of mergedPublic) mergedMap.set(l.id, l);
+  for (const l of personalLessons) mergedMap.set(l.id, { ...l, visibility: 'personal' });
+  return sortLessonsByRecency(Array.from(mergedMap.values()));
+}
+
+export async function upsertLessonProgressRecord(
+  uid: string,
+  progress: Omit<LessonProgressRecord, 'ownerId' | 'updatedAtMs'> & { updatedAtMs?: number }
+): Promise<void> {
+  const safeUid = assertSafeId(uid);
+  const safeLessonId = assertSafeId(progress.lessonId);
+  const path = `users/${safeUid}/lessonProgress/${safeLessonId}`;
+  const ref = doc(db, 'users', safeUid, 'lessonProgress', safeLessonId);
+  const cleanPayload = {
+    completedSentences: Math.min(
+      FIELD_LIMITS.completedSentencesMax,
+      Math.max(0, Math.round(progress.completedSentences || 0))
+    ),
+    readingDays: Math.min(
+      FIELD_LIMITS.readingDaysMax,
+      Math.max(0, Math.round(progress.readingDays || 0))
+    ),
+    isMemorized: Boolean(progress.isMemorized),
+    isSaved: Boolean(progress.isSaved),
+    isTodayLesson: Boolean(progress.isTodayLesson),
+    status: (progress.status === 'completed' || progress.status === 'reading'
+      ? progress.status
+      : 'unread') as LessonStatus,
+    updatedAtMs: Math.min(
+      4102444800000,
+      Math.max(0, Math.round(progress.updatedAtMs || Date.now()))
+    ),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      await updateDoc(ref, cleanPayload);
+    } else {
+      await setDoc(ref, {
+        ...cleanPayload,
+        ownerId: safeUid,
+        lessonId: safeLessonId,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
@@ -385,20 +558,40 @@ export async function upsertFavoriteWord(
   }
 }
 
+function buildProgressSnapshot(
+  lessonId: string,
+  currentLesson?: NewsLesson,
+  overrides: Partial<Omit<LessonProgressRecord, 'ownerId' | 'lessonId' | 'updatedAtMs'>> = {}
+): Omit<LessonProgressRecord, 'ownerId' | 'updatedAtMs'> {
+  return {
+    lessonId,
+    completedSentences: overrides.completedSentences ?? currentLesson?.completedSentences ?? 0,
+    readingDays: overrides.readingDays ?? currentLesson?.readingDays ?? 0,
+    isMemorized: overrides.isMemorized ?? Boolean(currentLesson?.isMemorized),
+    isSaved: overrides.isSaved ?? Boolean(currentLesson?.isSaved),
+    isTodayLesson: overrides.isTodayLesson ?? Boolean(currentLesson?.isTodayLesson),
+    status: overrides.status ?? currentLesson?.status ?? 'unread',
+  };
+}
+
 export async function createLessonRecord(
   uid: string,
   lesson: Omit<NewsLesson, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
-  currentTodayLessonId?: string
+  currentTodayLessonId?: string,
+  options?: { isAdmin?: boolean; currentTodayIsPublic?: boolean }
 ): Promise<NewsLesson> {
   const safeUid = assertSafeId(uid);
   const lessonId = makeSafeId('news');
-  const path = `users/${safeUid}/lessons/${lessonId}`;
+  const isPub = lesson.visibility === 'public' && Boolean(options?.isAdmin);
+  const visibility: LessonVisibility = isPub ? 'public' : 'personal';
+  const path = isPub ? `lessons/${lessonId}` : `users/${safeUid}/lessons/${lessonId}`;
 
   const payload = {
     ownerId: safeUid,
+    visibility,
     titleMl: clampString(lesson.titleMl, FIELD_LIMITS.titleMax),
     titleEn: clampString(lesson.titleEn, FIELD_LIMITS.titleMax),
-    source: clampString(lesson.source || 'Personal Desk', FIELD_LIMITS.sourceMax),
+    source: clampString(lesson.source || (isPub ? 'Daily News' : 'Personal Desk'), FIELD_LIMITS.sourceMax),
     category: lesson.category,
     level: lesson.level,
     publishedDate: clampString(lesson.publishedDate, FIELD_LIMITS.publishedDateMax),
@@ -436,13 +629,32 @@ export async function createLessonRecord(
 
   try {
     const batch = writeBatch(db);
-    if (payload.isTodayLesson && currentTodayLessonId && ID_PATTERN.test(currentTodayLessonId)) {
+    if (
+      payload.isTodayLesson &&
+      currentTodayLessonId &&
+      ID_PATTERN.test(currentTodayLessonId) &&
+      !options?.currentTodayIsPublic &&
+      !isPub
+    ) {
       const oldRef = doc(db, 'users', safeUid, 'lessons', currentTodayLessonId);
       batch.update(oldRef, { isTodayLesson: false, updatedAt: serverTimestamp() });
     }
-    const newRef = doc(db, 'users', safeUid, 'lessons', lessonId);
+    const newRef = isPub
+      ? doc(db, 'lessons', lessonId)
+      : doc(db, 'users', safeUid, 'lessons', lessonId);
     batch.set(newRef, payload);
     await batch.commit();
+
+    if (isPub && (payload.isTodayLesson || payload.isSaved)) {
+      await upsertLessonProgressRecord(
+        safeUid,
+        buildProgressSnapshot(lessonId, undefined, {
+          isSaved: payload.isSaved,
+          isTodayLesson: payload.isTodayLesson,
+        })
+      );
+    }
+
     return {
       ...payload,
       id: lessonId,
@@ -455,10 +667,19 @@ export async function createLessonRecord(
 export async function toggleLessonSaved(
   uid: string,
   lessonId: string,
-  isSaved: boolean
+  isSaved: boolean,
+  isPublic = false,
+  currentLesson?: NewsLesson
 ): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeLessonId = assertSafeId(lessonId);
+  if (isPublic) {
+    await upsertLessonProgressRecord(
+      safeUid,
+      buildProgressSnapshot(safeLessonId, currentLesson, { isSaved })
+    );
+    return;
+  }
   const path = `users/${safeUid}/lessons/${safeLessonId}`;
   try {
     await updateDoc(doc(db, 'users', safeUid, 'lessons', safeLessonId), {
@@ -473,24 +694,52 @@ export async function toggleLessonSaved(
 export async function pinTodayLesson(
   uid: string,
   nextLessonId: string,
-  previousLessonId?: string
+  previousLessonId?: string,
+  options?: {
+    nextIsPublic?: boolean;
+    previousIsPublic?: boolean;
+    nextLesson?: NewsLesson;
+    previousLesson?: NewsLesson;
+  }
 ): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeNextId = assertSafeId(nextLessonId);
+  const nextIsPublic = Boolean(options?.nextIsPublic);
+  const prevIsPublic = Boolean(options?.previousIsPublic);
+
+  if (previousLessonId && previousLessonId !== safeNextId && ID_PATTERN.test(previousLessonId)) {
+    if (prevIsPublic) {
+      await upsertLessonProgressRecord(
+        safeUid,
+        buildProgressSnapshot(previousLessonId, options?.previousLesson, { isTodayLesson: false })
+      );
+    } else {
+      const prevPath = `users/${safeUid}/lessons/${previousLessonId}`;
+      try {
+        await updateDoc(doc(db, 'users', safeUid, 'lessons', previousLessonId), {
+          isTodayLesson: false,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, prevPath);
+      }
+    }
+  }
+
+  if (nextIsPublic) {
+    await upsertLessonProgressRecord(
+      safeUid,
+      buildProgressSnapshot(safeNextId, options?.nextLesson, { isTodayLesson: true })
+    );
+    return;
+  }
+
   const path = `users/${safeUid}/lessons/${safeNextId}`;
   try {
-    const batch = writeBatch(db);
-    if (previousLessonId && previousLessonId !== safeNextId && ID_PATTERN.test(previousLessonId)) {
-      batch.update(doc(db, 'users', safeUid, 'lessons', previousLessonId), {
-        isTodayLesson: false,
-        updatedAt: serverTimestamp(),
-      });
-    }
-    batch.update(doc(db, 'users', safeUid, 'lessons', safeNextId), {
+    await updateDoc(doc(db, 'users', safeUid, 'lessons', safeNextId), {
       isTodayLesson: true,
       updatedAt: serverTimestamp(),
     });
-    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -500,12 +749,21 @@ export async function updateLessonProgress(
   uid: string,
   lessonId: string,
   completedSentences: number,
-  status: LessonStatus
+  status: LessonStatus,
+  isPublic = false,
+  currentLesson?: NewsLesson
 ): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeLessonId = assertSafeId(lessonId);
-  const path = `users/${safeUid}/lessons/${safeLessonId}`;
   const clamped = Math.min(FIELD_LIMITS.completedSentencesMax, Math.max(0, completedSentences));
+  if (isPublic) {
+    await upsertLessonProgressRecord(
+      safeUid,
+      buildProgressSnapshot(safeLessonId, currentLesson, { completedSentences: clamped, status })
+    );
+    return;
+  }
+  const path = `users/${safeUid}/lessons/${safeLessonId}`;
   try {
     await updateDoc(doc(db, 'users', safeUid, 'lessons', safeLessonId), {
       completedSentences: clamped,
@@ -520,13 +778,19 @@ export async function updateLessonProgress(
 export async function updateLessonGrammarNote(
   uid: string,
   lessonId: string,
-  grammarNote: string
+  grammarNote: string,
+  isPublic = false,
+  isAdmin = false
 ): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeLessonId = assertSafeId(lessonId);
-  const path = `users/${safeUid}/lessons/${safeLessonId}`;
+  if (isPublic && !isAdmin) return;
+  const path = isPublic ? `lessons/${safeLessonId}` : `users/${safeUid}/lessons/${safeLessonId}`;
+  const ref = isPublic
+    ? doc(db, 'lessons', safeLessonId)
+    : doc(db, 'users', safeUid, 'lessons', safeLessonId);
   try {
-    await updateDoc(doc(db, 'users', safeUid, 'lessons', safeLessonId), {
+    await updateDoc(ref, {
       grammarNote: clampString(grammarNote, FIELD_LIMITS.grammarNoteMax),
       updatedAt: serverTimestamp(),
     });
@@ -539,13 +803,19 @@ export async function updateLessonSvoSummary(
   uid: string,
   lessonId: string,
   svoEn: string,
-  svoMl: string
+  svoMl: string,
+  isPublic = false,
+  isAdmin = false
 ): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeLessonId = assertSafeId(lessonId);
-  const path = `users/${safeUid}/lessons/${safeLessonId}`;
+  if (isPublic && !isAdmin) return;
+  const path = isPublic ? `lessons/${safeLessonId}` : `users/${safeUid}/lessons/${safeLessonId}`;
+  const ref = isPublic
+    ? doc(db, 'lessons', safeLessonId)
+    : doc(db, 'users', safeUid, 'lessons', safeLessonId);
   try {
-    await updateDoc(doc(db, 'users', safeUid, 'lessons', safeLessonId), {
+    await updateDoc(ref, {
       svoEn: clampString(svoEn, FIELD_LIMITS.svoMax),
       svoMl: clampString(svoMl, FIELD_LIMITS.svoMax),
       updatedAt: serverTimestamp(),
@@ -558,13 +828,19 @@ export async function updateLessonSvoSummary(
 export async function updateLessonGrammarInsights(
   uid: string,
   lessonId: string,
-  grammarInsights: string
+  grammarInsights: string,
+  isPublic = false,
+  isAdmin = false
 ): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeLessonId = assertSafeId(lessonId);
-  const path = `users/${safeUid}/lessons/${safeLessonId}`;
+  if (isPublic && !isAdmin) return;
+  const path = isPublic ? `lessons/${safeLessonId}` : `users/${safeUid}/lessons/${safeLessonId}`;
+  const ref = isPublic
+    ? doc(db, 'lessons', safeLessonId)
+    : doc(db, 'users', safeUid, 'lessons', safeLessonId);
   try {
-    await updateDoc(doc(db, 'users', safeUid, 'lessons', safeLessonId), {
+    await updateDoc(ref, {
       grammarInsights: clampString(grammarInsights, FIELD_LIMITS.grammarInsightsMax),
       updatedAt: serverTimestamp(),
     });
@@ -576,12 +852,21 @@ export async function updateLessonGrammarInsights(
 export async function updateLessonReadingDays(
   uid: string,
   lessonId: string,
-  readingDays: number
+  readingDays: number,
+  isPublic = false,
+  currentLesson?: NewsLesson
 ): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeLessonId = assertSafeId(lessonId);
-  const path = `users/${safeUid}/lessons/${safeLessonId}`;
   const clamped = Math.min(FIELD_LIMITS.readingDaysMax, Math.max(0, Math.round(readingDays)));
+  if (isPublic) {
+    await upsertLessonProgressRecord(
+      safeUid,
+      buildProgressSnapshot(safeLessonId, currentLesson, { readingDays: clamped })
+    );
+    return;
+  }
+  const path = `users/${safeUid}/lessons/${safeLessonId}`;
   try {
     await updateDoc(doc(db, 'users', safeUid, 'lessons', safeLessonId), {
       readingDays: clamped,
@@ -596,10 +881,19 @@ export async function updateLessonMemorized(
   uid: string,
   lessonId: string,
   isMemorized: boolean,
-  status: LessonStatus
+  status: LessonStatus,
+  isPublic = false,
+  currentLesson?: NewsLesson
 ): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeLessonId = assertSafeId(lessonId);
+  if (isPublic) {
+    await upsertLessonProgressRecord(
+      safeUid,
+      buildProgressSnapshot(safeLessonId, currentLesson, { isMemorized, status })
+    );
+    return;
+  }
   const path = `users/${safeUid}/lessons/${safeLessonId}`;
   try {
     await updateDoc(doc(db, 'users', safeUid, 'lessons', safeLessonId), {
@@ -612,12 +906,23 @@ export async function updateLessonMemorized(
   }
 }
 
-export async function deleteLessonRecord(uid: string, lessonId: string): Promise<void> {
+export async function deleteLessonRecord(
+  uid: string,
+  lessonId: string,
+  isPublic = false,
+  isAdmin = false
+): Promise<void> {
   const safeUid = assertSafeId(uid);
   const safeLessonId = assertSafeId(lessonId);
-  const path = `users/${safeUid}/lessons/${safeLessonId}`;
+  if (isPublic && !isAdmin) {
+    throw new Error('Only the admin can delete public Daily News lessons.');
+  }
+  const path = isPublic ? `lessons/${safeLessonId}` : `users/${safeUid}/lessons/${safeLessonId}`;
+  const ref = isPublic
+    ? doc(db, 'lessons', safeLessonId)
+    : doc(db, 'users', safeUid, 'lessons', safeLessonId);
   try {
-    await deleteDoc(doc(db, 'users', safeUid, 'lessons', safeLessonId));
+    await deleteDoc(ref);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -756,6 +1061,7 @@ export async function loadStarterPackToFirestore(uid: string): Promise<{
       const ref = doc(db, 'users', safeUid, 'lessons', lesson.id);
       const payload = {
         ownerId: safeUid,
+        visibility: 'personal' as LessonVisibility,
         titleMl: lesson.titleMl,
         titleEn: lesson.titleEn,
         source: lesson.source,
