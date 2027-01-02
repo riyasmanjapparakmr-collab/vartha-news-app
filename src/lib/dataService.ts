@@ -255,6 +255,10 @@ export async function fetchMergedLessons(uid: string): Promise<NewsLesson[]> {
     fetchUserLessonProgress(uid),
   ]);
 
+  console.log('PUBLIC:', pubRes);
+  console.log('PERSONAL:', persRes);
+  console.log('PROGRESS:', progRes);
+
   const publicLessons = pubRes.status === 'fulfilled' ? pubRes.value : [];
   const personalLessons = persRes.status === 'fulfilled' ? persRes.value : [];
   const progressMap = progRes.status === 'fulfilled' ? progRes.value : {};
