@@ -498,6 +498,72 @@
         white-space: nowrap;
       }
 
+      .visibility-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+
+      .badge-public {
+        background: var(--t-accent-soft);
+        border: 1px solid var(--t-accent);
+        color: var(--t-accent-ink);
+      }
+
+      .badge-personal {
+        background: var(--t-surface-subtle);
+        border: 1px solid var(--t-border);
+        color: var(--t-ink-secondary);
+      }
+
+      .publish-toggle {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .publish-option {
+        min-height: 52px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1.5px solid var(--t-border);
+        background: var(--t-surface-subtle);
+        color: var(--t-ink-secondary);
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+      }
+
+      .publish-option.active {
+        border-color: var(--t-accent);
+        background: var(--t-accent-soft);
+        color: var(--t-accent-ink);
+      }
+
+      .mistake-list {
+        border: 1px solid var(--t-border);
+        border-radius: 14px;
+        overflow: hidden;
+        background: var(--t-surface);
+      }
+
+      .mistake-row {
+        padding: 11px 12px;
+        border-bottom: 1px solid var(--t-border-subtle);
+      }
+
+      .mistake-row:last-child {
+        border-bottom: none;
+      }
+
       .meta-text {
         font-size: 12px;
         color: var(--t-ink-muted);
@@ -1279,16 +1345,21 @@
       // ============================================================
       // 1. CONSTANTS, STORAGE KEYS & FIREBASE CLIENT CONFIG
       // ============================================================
+      const ADMIN_EMAIL = "riyasmanjappara.kmr@gmail.com";
+
       const STORAGE_KEYS = {
         theme: 'vartha-theme',
         speed: 'vartha-tts-speed',
         lessons: 'vartha-lessons-v1',
+        lessonProgress: 'vartha-lesson-progress-v1',
         vocab: 'vartha-vocab-v1',
         srs: 'vartha-srs-reviews-v1',
         streak: 'vartha-streak-v1',
         notes: 'vartha-lesson-notes-v1',
         favorites: 'vartha-favorite-words-v1',
       };
+
+      const MAX_RECALL_CHARS = 1600;
 
       const LESSON_GOAL_TOTAL = 100;
       const READING_BOX_TOTAL = 30;
@@ -1816,6 +1887,12 @@
         note: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
         quiz: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>`,
         gamepad: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/></svg>`,
+        globe: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+        lock: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+        refresh: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
+        send: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`,
+        eye: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+        eyeOff: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
       };
 
       // ============================================================
@@ -1924,6 +2001,77 @@
         return chunks;
       }
 
+      function isAdminUser() {
+        return Boolean(
+          state.fbUser &&
+            state.fbUser.email &&
+            state.fbUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+        );
+      }
+
+      function isPublicLesson(lesson) {
+        if (!lesson) return false;
+        if (lesson.visibility === 'public') return true;
+        if (lesson.visibility === 'personal') return false;
+        return String(lesson.id || '').startsWith('starter-');
+      }
+
+      function canManageLesson(lesson) {
+        if (!lesson) return false;
+        if (!isPublicLesson(lesson)) return true;
+        return isAdminUser();
+      }
+
+      function renderVisibilityBadge(lesson) {
+        if (isPublicLesson(lesson)) {
+          return `<span class="visibility-badge badge-public">${ICONS.globe} Daily News</span>`;
+        }
+        return `<span class="visibility-badge badge-personal">${ICONS.lock} Personal</span>`;
+      }
+
+      function persistLessonProgress() {
+        writeJson(STORAGE_KEYS.lessonProgress, state.lessonProgress);
+      }
+
+      function saveLessonChanges(lesson, fields, opts = {}) {
+        if (!lesson) return;
+        const progressKeys = ['completedSentences', 'status', 'readingDays', 'isMemorized', 'isSaved', 'isTodayLesson'];
+        const hasProgress = Object.keys(fields).some((k) => progressKeys.includes(k));
+        const isPub = isPublicLesson(lesson);
+
+        if (isPub && hasProgress) {
+          const prev = state.lessonProgress[lesson.id] || {};
+          const merged = {
+            lessonId: lesson.id,
+            completedSentences: Number(lesson.completedSentences || 0),
+            readingDays: Number(lesson.readingDays || 0),
+            isMemorized: Boolean(lesson.isMemorized),
+            isSaved: Boolean(lesson.isSaved),
+            isTodayLesson: Boolean(lesson.isTodayLesson),
+            status: lesson.status || 'unread',
+            updatedAtMs: Date.now(),
+          };
+          state.lessonProgress[lesson.id] = { ...prev, ...merged };
+          persistLessonProgress();
+          if (fb && state.fbUser) {
+            fb.upsertLessonProgress(state.fbUser.uid, state.lessonProgress[lesson.id]).catch(() => {});
+          }
+        }
+
+        persistLessons();
+
+        if (!fb || !state.fbUser) return;
+        if (opts.contentOnly || (!isPub && !opts.progressOnly)) {
+          if (isPub) {
+            if (isAdminUser()) {
+              fb.updatePublicLessonFields(lesson.id, fields).catch(() => {});
+            }
+          } else {
+            fb.updateLessonFields(state.fbUser.uid, lesson.id, fields).catch(() => {});
+          }
+        }
+      }
+
       // ============================================================
       // 5. APP STATE
       // ============================================================
@@ -1933,6 +2081,7 @@
         speechRate: Number(localStorage.getItem(STORAGE_KEYS.speed)) || 1,
         speakingId: null,
         lessons: readJson(STORAGE_KEYS.lessons, STARTER_LESSONS),
+        lessonProgress: readJson(STORAGE_KEYS.lessonProgress, {}),
         vocab: readJson(STORAGE_KEYS.vocab, STARTER_VOCAB),
         srs: readJson(STORAGE_KEYS.srs, {}),
         streak: readJson(STORAGE_KEYS.streak, {
@@ -1956,6 +2105,12 @@
         grammarOpen: true,
         practiceOpen: false,
         practiceAnswersOpen: {},
+        practiceMode: {},
+        practiceDrafts: {},
+        practiceCheckLoading: {},
+        practiceCheckError: {},
+        practiceCheckResult: {},
+        practiceCheckCopied: {},
         quizOpen: false,
         quizQuestions: [],
         quizIdx: 0,
@@ -2001,7 +2156,19 @@
           extractedVocab: [],
           isSaved: true,
           isTodayLesson: true,
+          visibility: 'personal',
         },
+        // Refresh SVO state
+        svoRefreshing: false,
+        svoMsg: '',
+        svoErr: '',
+        // Check my English state
+        checkText: '',
+        checkShowHint: false,
+        checkLoading: false,
+        checkError: '',
+        checkResult: null,
+        checkCopied: false,
         // Firebase auth state
         fbReady: false,
         fbUser: null,
@@ -2022,7 +2189,12 @@
       };
 
       if (!Array.isArray(state.lessons) || state.lessons.length === 0) {
-        state.lessons = structuredClone(STARTER_LESSONS);
+        state.lessons = structuredClone(STARTER_LESSONS).map((l) => ({ ...l, visibility: 'public' }));
+      } else {
+        state.lessons = state.lessons.map((l) => ({
+          ...l,
+          visibility: l.visibility || (String(l.id || '').startsWith('starter-') ? 'public' : 'personal'),
+        }));
       }
       if (!Array.isArray(state.vocab) || state.vocab.length === 0) {
         state.vocab = structuredClone(STARTER_VOCAB);
@@ -2159,17 +2331,78 @@
         </div>`;
       }
 
-      function renderVoiceControls(key) {
+      function renderVoiceControls(key, idleLabel = 'Record') {
         const isRec = state.recordingKey === key;
         const hasClip = Boolean(state.recordings[key]);
         return `<div class="row-wrap">
           <button type="button" class="btn btn-sm ${isRec ? 'btn-danger' : 'btn-outline'}" data-record="${esc(key)}">
-            ${isRec ? ICONS.stop + ' Stop' : ICONS.mic + ' Record'}
+            ${isRec ? ICONS.stop + ' Stop' : ICONS.mic + ' ' + esc(idleLabel)}
           </button>
           ${
             hasClip
               ? `<button type="button" class="btn btn-sm btn-soft" data-play-rec="${esc(key)}">${ICONS.play} Play My Voice</button>`
               : ''
+          }
+        </div>`;
+      }
+
+      async function requestEnglishCheck(payload) {
+        const res = await fetch('/api/check-english', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.correctedText) {
+          throw new Error(
+            data.error ||
+              'Checking English requires the backend /api/check-english server. On static GitHub Pages, compare with the Model Answer or Parallel Reader.'
+          );
+        }
+        return data;
+      }
+
+      function renderGrammarFeedback(result, speakId, copyBtnAttr, isCopied) {
+        if (!result) return '';
+        return `<div class="stack-md animate-in" style="padding-top:12px; border-top:1px solid var(--t-border-subtle)">
+          <div>
+            <p style="margin:0; font-size:12px; font-weight:700; color:var(--t-accent)">${esc(result.accuracyLabel || 'Good progress')}</p>
+            <p class="font-ml" style="margin:4px 0 0; font-size:14px; color:var(--t-ink); line-height:1.6">${esc(result.summaryFeedbackMl || '')}</p>
+          </div>
+          <div class="card-subtle stack-sm">
+            <div class="row-between">
+              <span class="card-title-sm">Corrected version</span>
+              <div class="row" style="gap:6px">
+                <button type="button" class="btn btn-sm btn-soft" data-speak-id="${esc(speakId)}" data-speak-lang="en" data-speak-text="${esc(result.correctedText || '')}">
+                  ${state.speakingId === speakId ? ICONS.stop + ' Stop' : ICONS.volume + ' Listen'}
+                </button>
+                <button type="button" class="btn btn-sm btn-outline" ${copyBtnAttr}>
+                  ${isCopied ? ICONS.check + ' Copied' : ICONS.copy + ' Copy'}
+                </button>
+              </div>
+            </div>
+            <p style="margin:0; font-size:14.5px; color:var(--t-ink); line-height:1.55">${esc(result.correctedText || '')}</p>
+          </div>
+          ${
+            Array.isArray(result.mistakes) && result.mistakes.length > 0
+              ? `<div class="stack-sm">
+                  <p class="meta-text" style="margin:0; font-weight:700">Corrections explained in Malayalam</p>
+                  <div class="mistake-list">
+                    ${result.mistakes
+                      .map(
+                        (m) => `<div class="mistake-row stack-sm" style="gap:4px">
+                          <div class="row-wrap" style="font-size:13.5px; gap:6px">
+                            <span style="color:var(--t-ink-faint); text-decoration:line-through">${esc(m.original || '')}</span>
+                            <span aria-hidden="true" style="color:var(--t-ink-faint)">→</span>
+                            <span style="color:var(--t-accent); font-weight:600">${esc(m.correction || '')}</span>
+                          </div>
+                          <p class="font-ml meta-text" style="margin:0; color:var(--t-ink-secondary); line-height:1.55">${esc(m.explanationMl || '')}</p>
+                        </div>`
+                      )
+                      .join('')}
+                  </div>
+                </div>`
+              : `<p style="margin:0; font-size:13.5px; font-weight:600; color:var(--t-success-ink)">No grammar corrections needed — your English sentence structure looks great!</p>`
           }
         </div>`;
       }
@@ -2521,6 +2754,7 @@
             <div>
               <div class="row-wrap">
                 ${badge ? `<span class="lesson-badge">${esc(badge)}</span>` : ''}
+                ${renderVisibilityBadge(lesson)}
                 <span class="meta-text">
                   <strong style="color:var(--t-ink-secondary)">${esc(lesson.category)}</strong>
                   · ${esc(formatDate(lesson.publishedDate))}
@@ -2554,20 +2788,28 @@
           </section>
 
           <!-- 4 Key Sentences (SVO) -->
-          ${
-            svoPairs.length > 0
-              ? `<section class="card stack-md">
-                  <button type="button" class="collapse-btn" id="toggle-svo-btn">
-                    <div>
-                      <h2 class="section-title">4 Key Sentences (SVO)</h2>
-                      <p class="meta-text" style="margin:2px 0 0">Simple Subject–Verb–Object lines to memorize &amp; shadow.</p>
+          <section class="card stack-md">
+            <button type="button" class="collapse-btn" id="toggle-svo-btn">
+              <div>
+                <h2 class="section-title">4 Key Sentences (SVO)</h2>
+                <p class="meta-text" style="margin:2px 0 0">Simple Subject–Verb–Object lines to memorize &amp; shadow.</p>
+              </div>
+              ${state.svoOpen ? ICONS.chevronUp : ICONS.chevronDown}
+            </button>
+            ${
+              state.svoOpen
+                ? `<div class="stack-md">
+                    <div class="row-between">
+                      <span class="meta-text font-mono">${svoPairs.length}/4 sentences</span>
+                      <button type="button" class="btn btn-sm btn-outline" id="refresh-svo-btn" ${state.svoRefreshing ? 'disabled' : ''}>
+                        ${ICONS.refresh} ${state.svoRefreshing ? 'Refreshing SVO...' : 'Refresh SVO'}
+                      </button>
                     </div>
-                    ${state.svoOpen ? ICONS.chevronUp : ICONS.chevronDown}
-                  </button>
-                  ${
-                    state.svoOpen
-                      ? `<div class="stack-md">
-                          ${svoPairs
+                    ${state.svoMsg ? `<div class="notice notice-success">${esc(state.svoMsg)}</div>` : ''}
+                    ${state.svoErr ? `<div class="notice notice-warm">${esc(state.svoErr)}</div>` : ''}
+                    ${
+                      svoPairs.length > 0
+                        ? svoPairs
                             .map((p) => {
                               const sid = `svo_${lesson.id}_${p.index}`;
                               return `<div class="sentence-row stack-sm">
@@ -2586,9 +2828,11 @@
                                 ${renderSrsButtons(sid, 'sentence', lesson.id)}
                               </div>`;
                             })
-                            .join('')}
+                            .join('')
+                        : `<div class="card-subtle"><p class="meta-text" style="margin:0">No 4-sentence SVO summary yet. Tap <strong>Refresh SVO</strong> above to generate one from this lesson.</p></div>`
+                    }
 
-                          <button type="button" class="btn btn-warm btn-full" id="toggle-game-btn">
+                          <button type="button" class="btn btn-warm btn-full" id="toggle-game-btn" ${svoPairs.length === 0 ? 'disabled' : ''}>
                             ${ICONS.gamepad} ${state.gameOpen ? 'Hide Sentence Builder Game' : 'Play Sentence Builder Game'}
                           </button>
 
@@ -2641,9 +2885,7 @@
                         </div>`
                       : ''
                   }
-                </section>`
-              : ''
-          }
+          </section>
 
           <!-- Parallel Reader & Active Recall -->
           <section class="card stack-md">
@@ -2767,11 +3009,51 @@
                             .map((item, idx) => {
                               const open = Boolean(state.practiceAnswersOpen[idx]);
                               const recKey = `practice_${lesson.id}_${idx}`;
+                              const isDualModeCard = /speak|reporter/i.test(String(item.label || ''));
+                              const isReporterCard = /reporter/i.test(String(item.label || ''));
+                              const mode = state.practiceMode[recKey] || 'record';
+                              const draft = state.practiceDrafts[recKey] || '';
+                              const loading = Boolean(state.practiceCheckLoading[recKey]);
+                              const errMsg = state.practiceCheckError[recKey] || '';
+                              const result = state.practiceCheckResult[recKey] || null;
+                              const copied = Boolean(state.practiceCheckCopied[recKey]);
                               return `<div class="card-subtle stack-sm">
                                 <span class="lesson-badge" style="align-self:flex-start">${esc(item.label || 'Practice')}</span>
                                 <p style="margin:0; font-size:14px; font-weight:600; color:var(--t-ink)">${esc(item.questionEn)}</p>
                                 ${item.questionMl ? `<p class="font-ml" style="margin:0; font-size:13px; color:var(--t-ink-muted)">${esc(item.questionMl)}</p>` : ''}
-                                ${renderVoiceControls(recKey)}
+                                ${
+                                  isDualModeCard
+                                    ? `<div class="seg-tabs" role="tablist" aria-label="Answer mode" style="max-width:240px">
+                                        <button type="button" class="seg-tab ${mode === 'record' ? 'active' : ''}" role="tab" aria-selected="${mode === 'record'}" data-practice-mode="record" data-practice-key="${esc(recKey)}">${ICONS.mic} Record</button>
+                                        <button type="button" class="seg-tab ${mode === 'write' ? 'active' : ''}" role="tab" aria-selected="${mode === 'write'}" data-practice-mode="write" data-practice-key="${esc(recKey)}">${ICONS.note} Write</button>
+                                      </div>
+                                      ${
+                                        mode === 'write'
+                                          ? `<div class="stack-sm">
+                                              <div class="row-between meta-text">
+                                                <label for="prac-input-${esc(recKey)}" style="font-weight:600; color:var(--t-ink-secondary)">${isReporterCard ? 'Your 4-line news report' : 'Your English answer'}</label>
+                                                <span class="font-mono" id="prac-count-${esc(recKey)}">${draft.length}/${MAX_RECALL_CHARS}</span>
+                                              </div>
+                                              <textarea
+                                                id="prac-input-${esc(recKey)}"
+                                                class="textarea"
+                                                maxlength="${MAX_RECALL_CHARS}"
+                                                data-practice-input="${esc(recKey)}"
+                                                placeholder="${isReporterCard ? 'Type your 4-line English news report here...' : 'Type 4–5 simple English sentences here...'}"
+                                              >${esc(draft)}</textarea>
+                                              ${errMsg ? `<div class="notice notice-warm">${esc(errMsg)}</div>` : ''}
+                                              <div class="row-between">
+                                                <button type="button" class="btn btn-sm btn-outline" id="prac-clear-${esc(recKey)}" data-practice-clear="${esc(recKey)}" ${!draft && !result ? 'disabled' : ''}>Clear</button>
+                                                <button type="button" class="btn btn-sm btn-primary" data-practice-check="${esc(recKey)}" data-practice-idx="${idx}" ${loading ? 'disabled' : ''}>
+                                                  ${ICONS.send} ${loading ? 'Checking...' : 'Check my English'}
+                                                </button>
+                                              </div>
+                                              ${renderGrammarFeedback(result, `prac-corr-${recKey}`, `data-practice-copy="${esc(recKey)}"`, copied)}
+                                            </div>`
+                                          : renderVoiceControls(recKey, 'Start Recording')
+                                      }`
+                                    : renderVoiceControls(recKey)
+                                }
                                 <button type="button" class="btn btn-sm btn-outline" data-toggle-answer="${idx}" style="align-self:flex-start">
                                   ${open ? 'Hide Model Answer' : 'Show Model Answer'}
                                 </button>
@@ -2789,6 +3071,95 @@
                 </section>`
               : ''
           }
+
+          <!-- Practice & Check ("Check my English") -->
+          <section class="card stack-md" id="practice-check-section">
+            <div class="stack-sm">
+              <div class="row-between" style="align-items:flex-start">
+                <div>
+                  <h2 class="section-title">Practice &amp; Check</h2>
+                  <p class="meta-text" style="margin:2px 0 0">Type what you remember in English for gentle Malayalam feedback.</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline" id="check-hint-btn">
+                  ${state.checkShowHint ? ICONS.eyeOff + ' Hide hint' : ICONS.eye + ' Hint'}
+                </button>
+              </div>
+              ${
+                state.checkShowHint
+                  ? `<div class="card-subtle">
+                      <p class="meta-text" style="margin:0">Malayalam headline hint</p>
+                      <p class="font-ml" style="margin:4px 0 0; font-size:14px; font-weight:600; color:var(--t-ink)">${esc(lesson.titleMl)}</p>
+                    </div>`
+                  : ''
+              }
+            </div>
+
+            <div class="stack-sm">
+              <div class="row-between meta-text">
+                <label for="check-english-input" style="font-weight:600; color:var(--t-ink-secondary)">Your English summary</label>
+                <span class="font-mono" id="check-char-count">${state.checkText.length}/${MAX_RECALL_CHARS}</span>
+              </div>
+              <textarea
+                id="check-english-input"
+                class="textarea"
+                maxlength="${MAX_RECALL_CHARS}"
+                placeholder="Write 1–4 English sentences about this news story..."
+              >${esc(state.checkText)}</textarea>
+              ${state.checkError ? `<div class="notice notice-warm">${esc(state.checkError)}</div>` : ''}
+              <div class="row-between">
+                <button type="button" class="btn btn-sm btn-outline" id="check-clear-btn" ${!state.checkText && !state.checkResult ? 'disabled' : ''}>Clear</button>
+                <button type="button" class="btn btn-primary" id="check-english-btn" ${state.checkLoading ? 'disabled' : ''}>
+                  ${ICONS.send} ${state.checkLoading ? 'Checking...' : 'Check my English'}
+                </button>
+              </div>
+            </div>
+
+            ${
+              state.checkResult
+                ? `<div class="stack-md animate-in" style="padding-top:12px; border-top:1px solid var(--t-border-subtle)">
+                    <div>
+                      <p style="margin:0; font-size:12px; font-weight:700; color:var(--t-accent)">${esc(state.checkResult.accuracyLabel || 'Good progress')}</p>
+                      <p class="font-ml" style="margin:4px 0 0; font-size:14px; color:var(--t-ink); line-height:1.6">${esc(state.checkResult.summaryFeedbackMl || '')}</p>
+                    </div>
+                    <div class="card-subtle stack-sm">
+                      <div class="row-between">
+                        <span class="card-title-sm">Corrected version</span>
+                        <div class="row" style="gap:6px">
+                          <button type="button" class="btn btn-sm btn-soft" data-speak-id="check-corr" data-speak-lang="en" data-speak-text="${esc(state.checkResult.correctedText || '')}">
+                            ${state.speakingId === 'check-corr' ? ICONS.stop + ' Stop' : ICONS.volume + ' Listen'}
+                          </button>
+                          <button type="button" class="btn btn-sm btn-outline" id="check-copy-btn">
+                            ${state.checkCopied ? ICONS.check + ' Copied' : ICONS.copy + ' Copy'}
+                          </button>
+                        </div>
+                      </div>
+                      <p style="margin:0; font-size:14.5px; color:var(--t-ink); line-height:1.55">${esc(state.checkResult.correctedText || '')}</p>
+                    </div>
+                    ${
+                      Array.isArray(state.checkResult.mistakes) && state.checkResult.mistakes.length > 0
+                        ? `<div class="stack-sm">
+                            <p class="meta-text" style="margin:0; font-weight:700">Corrections explained in Malayalam</p>
+                            <div class="mistake-list">
+                              ${state.checkResult.mistakes
+                                .map(
+                                  (m) => `<div class="mistake-row stack-sm" style="gap:4px">
+                                    <div class="row-wrap" style="font-size:13.5px; gap:6px">
+                                      <span style="color:var(--t-ink-faint); text-decoration:line-through">${esc(m.original || '')}</span>
+                                      <span aria-hidden="true" style="color:var(--t-ink-faint)">→</span>
+                                      <span style="color:var(--t-accent); font-weight:600">${esc(m.correction || '')}</span>
+                                    </div>
+                                    <p class="font-ml meta-text" style="margin:0; color:var(--t-ink-secondary); line-height:1.55">${esc(m.explanationMl || '')}</p>
+                                  </div>`
+                                )
+                                .join('')}
+                            </div>
+                          </div>`
+                        : `<p style="margin:0; font-size:13.5px; font-weight:600; color:var(--t-success-ink)">No grammar corrections needed — your English sentence structure looks great!</p>`
+                    }
+                  </div>`
+                : ''
+            }
+          </section>
 
           <!-- Quick Quiz (5-Minute Lesson Test) -->
           <section class="card stack-md">
@@ -3040,7 +3411,27 @@
               </label>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-full">Publish Lesson</button>
+            ${
+              isAdminUser()
+                ? `<div class="stack-sm">
+                    <span class="field-label" style="margin:0">Where should this lesson be saved?</span>
+                    <div class="publish-toggle" role="radiogroup" aria-label="Lesson visibility">
+                      <button type="button" class="publish-option ${d.visibility === 'public' ? 'active' : ''}" data-publish-vis="public">
+                        <span class="row" style="gap:5px; font-size:13px; font-weight:700">${ICONS.globe} Publish to All (Public)</span>
+                        <span class="meta-text">Saved in Daily News for everyone</span>
+                      </button>
+                      <button type="button" class="publish-option ${d.visibility !== 'public' ? 'active' : ''}" data-publish-vis="personal">
+                        <span class="row" style="gap:5px; font-size:13px; font-weight:700">${ICONS.lock} Save as Personal</span>
+                        <span class="meta-text">Private — only you can see it</span>
+                      </button>
+                    </div>
+                  </div>`
+                : `<div class="notice notice-info" style="display:flex; align-items:center; gap:8px">
+                    ${ICONS.lock} <span>Saved privately to your Personal lessons${state.fbUser ? ' (only visible to you).' : ' on this device.'}</span>
+                  </div>`
+            }
+
+            <button type="submit" class="btn btn-primary btn-full">${isAdminUser() && d.visibility === 'public' ? 'Publish Daily News (Public)' : 'Save Personal Lesson'}</button>
           </form>
         </div>`;
       }
@@ -3209,6 +3600,8 @@
 
         const q = state.libSearch.trim().toLowerCase();
         let list = state.lessons.filter((l) => {
+          if (state.libFilter === 'public' && !isPublicLesson(l)) return false;
+          if (state.libFilter === 'personal' && isPublicLesson(l)) return false;
           if (state.libFilter === 'memorized' && !l.isMemorized) return false;
           if (state.libFilter === 'in-progress' && (l.isMemorized || l.status === 'completed')) return false;
           if (state.libFilter === 'completed' && l.status !== 'completed' && !l.isMemorized) return false;
@@ -3262,12 +3655,12 @@
           <!-- Search & Filters -->
           <div class="stack-sm">
             <input id="lib-search-input" class="input" type="search" value="${esc(state.libSearch)}" placeholder="Search lesson #, headline, or source..." />
-            <div class="seg-tabs">
+            <div class="seg-tabs" style="overflow-x:auto">
               ${[
                 ['all', 'All'],
+                ['public', 'Daily News'],
+                ['personal', 'Personal'],
                 ['memorized', 'Memorized'],
-                ['in-progress', 'In Progress'],
-                ['completed', 'Done'],
                 ['saved', 'Saved'],
               ]
                 .map(
@@ -3307,6 +3700,7 @@
                       return `<article class="card stack-sm">
                         <div class="row-wrap">
                           ${badge ? `<span class="lesson-badge">${esc(badge)}</span>` : ''}
+                          ${renderVisibilityBadge(item)}
                           <span class="meta-text">
                             <strong style="color:var(--t-ink-secondary)">${esc(item.category)}</strong>
                             · ${esc(formatDate(item.publishedDate))}
@@ -3363,7 +3757,7 @@
                                 <div class="row" style="gap:2px">
                                   <button type="button" class="icon-btn" style="${item.isTodayLesson ? 'color:var(--t-accent)' : ''}" data-pin-lesson="${esc(item.id)}" title="Pin as Today's Lesson">${ICONS.pin}</button>
                                   <button type="button" class="icon-btn" style="${item.isSaved ? 'color:var(--t-accent)' : ''}" data-save-lesson="${esc(item.id)}" title="Bookmark">${item.isSaved ? ICONS.bookmarkFill : ICONS.bookmark}</button>
-                                  <button type="button" class="icon-btn" data-ask-del="${esc(item.id)}" title="Delete">${ICONS.trash}</button>
+                                  ${canManageLesson(item) ? `<button type="button" class="icon-btn" data-ask-del="${esc(item.id)}" title="Delete">${ICONS.trash}</button>` : ''}
                                 </div>
                               </div>`
                         }
@@ -3394,7 +3788,10 @@
               ${
                 u
                   ? `<div class="card-subtle stack-sm">
-                      <p style="margin:0; font-size:15px; font-weight:700">${esc(u.displayName || 'Learner')}</p>
+                      <div class="row-between">
+                        <p style="margin:0; font-size:15px; font-weight:700">${esc(u.displayName || 'Learner')}</p>
+                        ${isAdminUser() ? `<span class="visibility-badge badge-public">${ICONS.globe} Admin</span>` : `<span class="visibility-badge badge-personal">${ICONS.lock} Learner</span>`}
+                      </div>
                       <p class="meta-text" style="margin:0">${esc(u.email || '')}</p>
                       <p class="meta-text font-mono" style="margin:4px 0 0; color:var(--t-success-ink)">
                         ${state.fbSyncing ? 'Syncing with Firestore...' : 'Synced with Firebase Firestore'}
@@ -3590,8 +3987,7 @@
         if (saveLessonBtn && lesson) {
           saveLessonBtn.onclick = () => {
             lesson.isSaved = !lesson.isSaved;
-            persistLessons();
-            if (fb && state.fbUser) fb.updateLessonFields(state.fbUser.uid, lesson.id, { isSaved: lesson.isSaved }).catch(() => {});
+            saveLessonChanges(lesson, { isSaved: lesson.isSaved }, { progressOnly: true });
             showToast(lesson.isSaved ? 'Saved to library' : 'Removed from saved');
             render();
           };
@@ -3602,6 +3998,54 @@
 
         const svoBtn = document.getElementById('toggle-svo-btn');
         if (svoBtn) svoBtn.onclick = () => { state.svoOpen = !state.svoOpen; render(); };
+
+        const refreshSvoBtn = document.getElementById('refresh-svo-btn');
+        if (refreshSvoBtn && lesson) {
+          refreshSvoBtn.onclick = async () => {
+            if (!lesson.bodyEn && !lesson.bodyMl) {
+              state.svoErr = 'Add lesson text first before refreshing the 4-sentence SVO summary.';
+              state.svoMsg = '';
+              render();
+              return;
+            }
+            state.svoRefreshing = true;
+            state.svoMsg = '';
+            state.svoErr = '';
+            render();
+            try {
+              const res = await fetch('/api/generate-svo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  titleEn: lesson.titleEn || '',
+                  bodyEn: lesson.bodyEn || '',
+                  bodyMl: lesson.bodyMl || '',
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok || !Array.isArray(data.svoSentences) || data.svoSentences.length === 0) {
+                throw new Error(
+                  data.error ||
+                    'Refreshing SVO requires the backend /api/generate-svo server. Existing sentences are kept.'
+                );
+              }
+              lesson.svoEn = data.svoSentences.map((s) => s.en).filter(Boolean).join('\n').slice(0, 1200);
+              lesson.svoMl = data.svoSentences.map((s) => s.ml).filter(Boolean).join('\n').slice(0, 1200);
+              saveLessonChanges(lesson, { svoEn: lesson.svoEn, svoMl: lesson.svoMl }, { contentOnly: true });
+              if (state.gameOpen) setupGameSentence(lesson, 0);
+              state.svoMsg = `Updated ${data.svoSentences.length} SVO sentences!`;
+              showToast('SVO summary refreshed');
+            } catch (err) {
+              state.svoErr =
+                err instanceof Error && err.message
+                  ? err.message
+                  : 'Could not refresh SVO right now. This feature needs the backend /api/generate-svo server.';
+            } finally {
+              state.svoRefreshing = false;
+              render();
+            }
+          };
+        }
 
         const gameBtn = document.getElementById('toggle-game-btn');
         if (gameBtn && lesson) {
@@ -3688,13 +4132,10 @@
             lesson.completedSentences = Math.min(total, nextDone);
             lesson.status = lesson.completedSentences >= total ? 'completed' : lesson.completedSentences > 0 ? 'reading' : 'unread';
             if (lesson.status === 'completed') recordActivity();
-            persistLessons();
-            if (fb && state.fbUser) {
-              fb.updateLessonFields(state.fbUser.uid, lesson.id, {
-                completedSentences: lesson.completedSentences,
-                status: lesson.status,
-              }).catch(() => {});
-            }
+            saveLessonChanges(lesson, {
+              completedSentences: lesson.completedSentences,
+              status: lesson.status,
+            }, { progressOnly: true });
             render();
           };
         });
@@ -3712,6 +4153,191 @@
             render();
           };
         });
+
+        document.querySelectorAll('[data-practice-mode]').forEach((el) => {
+          el.onclick = () => {
+            const key = el.getAttribute('data-practice-key');
+            const mode = el.getAttribute('data-practice-mode');
+            if (!key || !mode) return;
+            state.practiceMode[key] = mode;
+            render();
+          };
+        });
+
+        document.querySelectorAll('[data-practice-input]').forEach((el) => {
+          el.oninput = (e) => {
+            const key = el.getAttribute('data-practice-input');
+            if (!key) return;
+            state.practiceDrafts[key] = e.target.value;
+            const counter = document.getElementById(`prac-count-${key}`);
+            if (counter) counter.textContent = `${state.practiceDrafts[key].length}/${MAX_RECALL_CHARS}`;
+            const clearBtn = document.getElementById(`prac-clear-${key}`);
+            if (clearBtn) clearBtn.disabled = !state.practiceDrafts[key] && !state.practiceCheckResult[key];
+          };
+        });
+
+        document.querySelectorAll('[data-practice-clear]').forEach((el) => {
+          el.onclick = () => {
+            const key = el.getAttribute('data-practice-clear');
+            if (!key) return;
+            state.practiceDrafts[key] = '';
+            state.practiceCheckResult[key] = null;
+            state.practiceCheckError[key] = '';
+            state.practiceCheckCopied[key] = false;
+            render();
+          };
+        });
+
+        document.querySelectorAll('[data-practice-copy]').forEach((el) => {
+          el.onclick = async () => {
+            const key = el.getAttribute('data-practice-copy');
+            const txt = state.practiceCheckResult[key]?.correctedText;
+            if (!txt) return;
+            try {
+              await navigator.clipboard.writeText(txt);
+              state.practiceCheckCopied[key] = true;
+              showToast('Copied corrected sentence');
+              render();
+              setTimeout(() => {
+                state.practiceCheckCopied[key] = false;
+                if (state.tab === 'today') render();
+              }, 1800);
+            } catch {
+              showToast('Could not copy text');
+            }
+          };
+        });
+
+        document.querySelectorAll('[data-practice-check]').forEach((el) => {
+          el.onclick = async () => {
+            if (!lesson) return;
+            const key = el.getAttribute('data-practice-check');
+            const idx = Number(el.getAttribute('data-practice-idx'));
+            const item = parseListMaybeJson(lesson.practiceItems)[idx];
+            const text = (state.practiceDrafts[key] || '').trim();
+            if (text.length < 4) {
+              state.practiceCheckError[key] = 'Write at least one short English sentence before checking.';
+              render();
+              return;
+            }
+            state.practiceCheckLoading[key] = true;
+            state.practiceCheckError[key] = '';
+            state.practiceCheckCopied[key] = false;
+            render();
+            try {
+              const data = await requestEnglishCheck({
+                recalledText: text,
+                referenceTitleEn: lesson.titleEn || '',
+                referenceBodyEn: lesson.bodyEn || '',
+                promptQuestion: item?.questionEn || '',
+                modelAnswer: item?.modelAnswerEn || '',
+              });
+              state.practiceCheckResult[key] = data;
+              recordActivity();
+            } catch (err) {
+              state.practiceCheckError[key] =
+                err instanceof Error && err.message
+                  ? err.message
+                  : 'Could not check your English right now. This feature needs the backend /api/check-english server.';
+            } finally {
+              state.practiceCheckLoading[key] = false;
+              render();
+            }
+          };
+        });
+
+        const checkHintBtn = document.getElementById('check-hint-btn');
+        if (checkHintBtn) {
+          checkHintBtn.onclick = () => {
+            state.checkShowHint = !state.checkShowHint;
+            render();
+          };
+        }
+
+        const checkInput = document.getElementById('check-english-input');
+        if (checkInput) {
+          checkInput.oninput = (e) => {
+            state.checkText = e.target.value;
+            const counter = document.getElementById('check-char-count');
+            if (counter) counter.textContent = `${state.checkText.length}/${MAX_RECALL_CHARS}`;
+            const clearBtn = document.getElementById('check-clear-btn');
+            if (clearBtn) clearBtn.disabled = !state.checkText && !state.checkResult;
+          };
+        }
+
+        const checkClearBtn = document.getElementById('check-clear-btn');
+        if (checkClearBtn) {
+          checkClearBtn.onclick = () => {
+            state.checkText = '';
+            state.checkResult = null;
+            state.checkError = '';
+            state.checkCopied = false;
+            render();
+          };
+        }
+
+        const checkCopyBtn = document.getElementById('check-copy-btn');
+        if (checkCopyBtn) {
+          checkCopyBtn.onclick = async () => {
+            if (!state.checkResult?.correctedText) return;
+            try {
+              await navigator.clipboard.writeText(state.checkResult.correctedText);
+              state.checkCopied = true;
+              showToast('Copied corrected sentence');
+              render();
+              setTimeout(() => {
+                state.checkCopied = false;
+                if (state.tab === 'today') render();
+              }, 1800);
+            } catch {
+              showToast('Could not copy text');
+            }
+          };
+        }
+
+        const checkEnglishBtn = document.getElementById('check-english-btn');
+        if (checkEnglishBtn && lesson) {
+          checkEnglishBtn.onclick = async () => {
+            const text = state.checkText.trim();
+            if (text.length < 4) {
+              state.checkError = 'Write at least one short English sentence before checking.';
+              render();
+              return;
+            }
+            state.checkLoading = true;
+            state.checkError = '';
+            state.checkCopied = false;
+            render();
+            try {
+              const res = await fetch('/api/check-english', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  recalledText: text,
+                  referenceTitleEn: lesson.titleEn || '',
+                  referenceBodyEn: lesson.bodyEn || '',
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok || !data.correctedText) {
+                throw new Error(
+                  data.error ||
+                    'Checking English requires the backend /api/check-english server. On static GitHub Pages, compare with the Parallel Reader above.'
+                );
+              }
+              state.checkResult = data;
+              recordActivity();
+            } catch (err) {
+              state.checkError =
+                err instanceof Error && err.message
+                  ? err.message
+                  : 'Could not check your English right now. This feature needs the backend /api/check-english server.';
+            } finally {
+              state.checkLoading = false;
+              render();
+            }
+          };
+        }
 
         const quizBtn = document.getElementById('toggle-quiz-btn');
         if (quizBtn && lesson) {
@@ -3910,6 +4536,14 @@
           };
         });
 
+        document.querySelectorAll('[data-publish-vis]').forEach((el) => {
+          el.onclick = () => {
+            const vis = el.getAttribute('data-publish-vis');
+            state.draft.visibility = vis === 'public' && isAdminUser() ? 'public' : 'personal';
+            render();
+          };
+        });
+
         const addForm = document.getElementById('add-lesson-form');
         if (addForm) {
           addForm.onsubmit = async (e) => {
@@ -3921,8 +4555,10 @@
             }
             const lessonId = makeSafeId('news');
             const num = Math.max(0, Math.min(100, Math.round(Number(d.lessonNumber) || 0)));
+            const isPub = isAdminUser() && d.visibility === 'public';
             const newLesson = {
               id: lessonId,
+              visibility: isPub ? 'public' : 'personal',
               lessonNumber: num,
               lessonLabel: d.lessonLabel || (num > 0 ? `Lesson ${num}: ${d.titleEn.slice(0, 40)}` : d.titleEn.slice(0, 50)),
               titleEn: d.titleEn.trim().slice(0, 220),
@@ -3983,6 +4619,7 @@
             state.extractMsg = '';
             state.extractErr = '';
             state.draft = {
+              visibility: 'personal',
               lessonNumber: '', lessonLabel: '', titleEn: '', titleMl: '', source: '',
               category: 'Kerala', level: 'Intermediate', publishedDate: todayIso(),
               readMinutes: 4, summaryEn: '', svoEn: '', svoMl: '', bodyEn: '', bodyMl: '',
@@ -3991,7 +4628,7 @@
             };
             state.quizQuestions = [];
             state.tab = 'today';
-            showToast('Lesson published!');
+            showToast(isPub ? 'Public Daily News published!' : 'Personal lesson saved!');
             render();
 
             if (fb && state.fbUser) {
@@ -4113,8 +4750,7 @@
             const item = state.lessons.find((l) => l.id === id);
             if (!item) return;
             item.readingDays = item.readingDays === num ? num - 1 : num;
-            persistLessons();
-            if (fb && state.fbUser) fb.updateLessonFields(state.fbUser.uid, id, { readingDays: item.readingDays }).catch(() => {});
+            saveLessonChanges(item, { readingDays: item.readingDays }, { progressOnly: true });
             render();
           };
         });
@@ -4125,8 +4761,7 @@
             if (!item) return;
             item.isMemorized = !item.isMemorized;
             if (item.isMemorized) { item.status = 'completed'; recordActivity(); }
-            persistLessons();
-            if (fb && state.fbUser) fb.updateLessonFields(state.fbUser.uid, id, { isMemorized: item.isMemorized, status: item.status }).catch(() => {});
+            saveLessonChanges(item, { isMemorized: item.isMemorized, status: item.status }, { progressOnly: true });
             render();
           };
         });
@@ -4134,8 +4769,9 @@
           el.onclick = () => {
             const id = el.getAttribute('data-pin-lesson');
             state.lessons.forEach((l) => { l.isTodayLesson = l.id === id; });
+            const pinned = state.lessons.find((l) => l.id === id);
+            if (pinned) saveLessonChanges(pinned, { isTodayLesson: true }, { progressOnly: true });
             state.selectedLessonId = id;
-            persistLessons();
             showToast("Pinned as Today's Lesson");
             render();
           };
@@ -4146,8 +4782,7 @@
             const item = state.lessons.find((l) => l.id === id);
             if (!item) return;
             item.isSaved = !item.isSaved;
-            persistLessons();
-            if (fb && state.fbUser) fb.updateLessonFields(state.fbUser.uid, id, { isSaved: item.isSaved }).catch(() => {});
+            saveLessonChanges(item, { isSaved: item.isSaved }, { progressOnly: true });
             render();
           };
         });
@@ -4160,11 +4795,24 @@
         document.querySelectorAll('[data-confirm-del]').forEach((el) => {
           el.onclick = () => {
             const id = el.getAttribute('data-confirm-del');
+            const target = state.lessons.find((l) => l.id === id);
+            if (target && !canManageLesson(target)) {
+              showToast('Only admin can delete public Daily News lessons.');
+              state.libConfirmDelete = null;
+              render();
+              return;
+            }
             state.lessons = state.lessons.filter((l) => l.id !== id);
             if (state.selectedLessonId === id) state.selectedLessonId = state.lessons[0]?.id || null;
             state.libConfirmDelete = null;
             persistLessons();
-            if (fb && state.fbUser) fb.deleteLesson(state.fbUser.uid, id).catch(() => {});
+            if (fb && state.fbUser && target) {
+              if (isPublicLesson(target)) {
+                if (isAdminUser()) fb.deletePublicLesson(id).catch(() => {});
+              } else {
+                fb.deleteLesson(state.fbUser.uid, id).catch(() => {});
+              }
+            }
             showToast('Lesson removed');
             render();
           };
@@ -4335,7 +4983,7 @@
           const provider = new authMod.GoogleAuthProvider();
           provider.setCustomParameters({ prompt: 'select_account' });
 
-          const { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, limit, serverTimestamp } = fsMod;
+          const { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, limit, serverTimestamp } = fsMod;
 
           fb = {
             auth,
@@ -4361,15 +5009,19 @@
               return snap.data();
             },
             async fetchAll(uid) {
-              const [ls, vs, rs, ns, fs] = await Promise.all([
+              const [pubSnap, ls, lp, vs, rs, ns, fs] = await Promise.all([
+                getDocs(query(collection(db, 'lessons'), where('visibility', '==', 'public'), limit(150))).catch(() => ({ docs: [] })),
                 getDocs(query(collection(db, 'users', uid, 'lessons'), limit(150))),
+                getDocs(query(collection(db, 'users', uid, 'lessonProgress'), limit(200))).catch(() => ({ docs: [] })),
                 getDocs(query(collection(db, 'users', uid, 'vocabulary'), limit(500))),
                 getDocs(query(collection(db, 'users', uid, 'srsReviews'), limit(500))),
                 getDocs(query(collection(db, 'users', uid, 'lessonNotes'), limit(150))),
                 getDocs(query(collection(db, 'users', uid, 'favoriteWords'), limit(500))),
               ]);
               return {
-                lessons: ls.docs.map((d) => ({ id: d.id, ...d.data() })),
+                publicLessons: pubSnap.docs.map((d) => ({ id: d.id, visibility: 'public', ...d.data() })),
+                lessons: ls.docs.map((d) => ({ id: d.id, visibility: 'personal', ...d.data() })),
+                lessonProgress: lp.docs.map((d) => d.data()),
                 vocab: vs.docs.map((d) => ({ id: d.id, ...d.data() })),
                 srs: rs.docs.map((d) => d.data()),
                 notes: ns.docs.map((d) => d.data()),
@@ -4377,8 +5029,13 @@
               };
             },
             async saveLessonAndVocab(uid, lesson, vocabItems) {
-              await setDoc(doc(db, 'users', uid, 'lessons', lesson.id), {
+              const isPub = lesson.visibility === 'public' && isAdminUser();
+              const targetRef = isPub
+                ? doc(db, 'lessons', lesson.id)
+                : doc(db, 'users', uid, 'lessons', lesson.id);
+              await setDoc(targetRef, {
                 ownerId: uid,
+                visibility: isPub ? 'public' : 'personal',
                 titleMl: lesson.titleMl,
                 titleEn: lesson.titleEn,
                 source: lesson.source,
@@ -4434,8 +5091,44 @@
             async updateLessonFields(uid, id, fields) {
               await updateDoc(doc(db, 'users', uid, 'lessons', id), { ...fields, updatedAt: serverTimestamp() });
             },
+            async updatePublicLessonFields(id, fields) {
+              await updateDoc(doc(db, 'lessons', id), { ...fields, updatedAt: serverTimestamp() });
+            },
+            async upsertLessonProgress(uid, rec) {
+              const ref = doc(db, 'users', uid, 'lessonProgress', rec.lessonId);
+              const snap = await getDoc(ref);
+              if (snap.exists()) {
+                await updateDoc(ref, {
+                  completedSentences: Number(rec.completedSentences || 0),
+                  readingDays: Number(rec.readingDays || 0),
+                  isMemorized: Boolean(rec.isMemorized),
+                  isSaved: Boolean(rec.isSaved),
+                  isTodayLesson: Boolean(rec.isTodayLesson),
+                  status: rec.status || 'unread',
+                  updatedAtMs: Number(rec.updatedAtMs || Date.now()),
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                await setDoc(ref, {
+                  ownerId: uid,
+                  lessonId: rec.lessonId,
+                  completedSentences: Number(rec.completedSentences || 0),
+                  readingDays: Number(rec.readingDays || 0),
+                  isMemorized: Boolean(rec.isMemorized),
+                  isSaved: Boolean(rec.isSaved),
+                  isTodayLesson: Boolean(rec.isTodayLesson),
+                  status: rec.status || 'unread',
+                  updatedAtMs: Number(rec.updatedAtMs || Date.now()),
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+              }
+            },
             async deleteLesson(uid, id) {
               await deleteDoc(doc(db, 'users', uid, 'lessons', id));
+            },
+            async deletePublicLesson(id) {
+              await deleteDoc(doc(db, 'lessons', id));
             },
             async updateVocabMastery(uid, id, mastery, reviewCount) {
               await updateDoc(doc(db, 'users', uid, 'vocabulary', id), { mastery, reviewCount, updatedAt: serverTimestamp() });
@@ -4508,8 +5201,23 @@
           const prof = await fb.ensureProfile(state.fbUser);
           const remote = await fb.fetchAll(uid);
 
-          if (remote.lessons.length > 0) {
-            state.lessons = remote.lessons;
+          for (const p of (remote.lessonProgress || [])) {
+            if (!state.lessonProgress[p.lessonId] || (p.updatedAtMs || 0) > (state.lessonProgress[p.lessonId].updatedAtMs || 0)) {
+              state.lessonProgress[p.lessonId] = p;
+            }
+          }
+          persistLessonProgress();
+
+          const mergedMap = new Map();
+          for (const l of (remote.publicLessons || [])) {
+            const prog = state.lessonProgress[l.id];
+            mergedMap.set(l.id, prog ? { ...l, ...prog, id: l.id, visibility: 'public' } : { ...l, visibility: 'public' });
+          }
+          for (const l of (remote.lessons || [])) {
+            mergedMap.set(l.id, { ...l, visibility: 'personal' });
+          }
+          if (mergedMap.size > 0) {
+            state.lessons = Array.from(mergedMap.values());
             state.selectedLessonId = state.lessons.find((l) => l.isTodayLesson)?.id || state.lessons[0]?.id;
             persistLessons();
           }
