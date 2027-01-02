@@ -18,6 +18,7 @@ import {
   type GrammarInsight,
   LESSON_CATEGORIES,
   type LessonCategory,
+  type LessonVisibility,
   type NewsLesson,
   type PracticeItem,
   READING_LEVELS,
@@ -31,6 +32,7 @@ import { extractNewsFromImages, type ExtractedVocabItem } from '../lib/aiApi';
 
 interface AddNewsViewProps {
   isSignedIn: boolean;
+  isAdmin?: boolean;
   onRequireAuth: () => void;
   onCreateLesson: (
     lesson: Omit<NewsLesson, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
@@ -48,6 +50,7 @@ const MAX_PAGES = 6;
 
 export function AddNewsView({
   isSignedIn,
+  isAdmin = false,
   onRequireAuth,
   onCreateLesson,
 }: AddNewsViewProps) {
@@ -84,8 +87,15 @@ export function AddNewsView({
   const [grammarNote, setGrammarNote] = useState('');
   const [isSaved, setIsSaved] = useState(true);
   const [isTodayLesson, setIsTodayLesson] = useState(true);
+  const [visibility, setVisibility] = useState<LessonVisibility>(
+    isAdmin ? 'public' : 'personal'
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setVisibility(isAdmin ? 'public' : 'personal');
+  }, [isAdmin]);
 
   // Clean up object URLs on unmount
   const pagesRef = useRef<QueuedPage[]>([]);
@@ -382,6 +392,7 @@ export function AddNewsView({
           isTodayLesson,
           completedSentences: 0,
           status: 'unread',
+          visibility: isAdmin ? visibility : 'personal',
         },
         selectedVocab
       );
@@ -1074,6 +1085,38 @@ export function AddNewsView({
             </label>
           </div>
 
+          {isAdmin && (
+            <div className="pt-2 border-t border-[var(--t-border-subtle)] space-y-2">
+              <p className="text-xs font-semibold text-[var(--t-ink-secondary)]">
+                Lesson Visibility
+              </p>
+              <div className="flex gap-2 p-1 rounded-xl bg-[var(--t-surface-track)]">
+                <button
+                  type="button"
+                  onClick={() => setVisibility('public')}
+                  className={`flex-1 min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    visibility === 'public'
+                      ? 'bg-[var(--t-surface)] text-[var(--t-ink)] shadow-sm'
+                      : 'text-[var(--t-ink-muted)]'
+                  }`}
+                >
+                  Public Daily News
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibility('personal')}
+                  className={`flex-1 min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    visibility === 'personal'
+                      ? 'bg-[var(--t-surface)] text-[var(--t-ink)] shadow-sm'
+                      : 'text-[var(--t-ink-muted)]'
+                  }`}
+                >
+                  Personal Lesson
+                </button>
+              </div>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={submitting || extracting}
@@ -1081,9 +1124,13 @@ export function AddNewsView({
           >
             {submitting
               ? 'Saving complete lesson...'
+              : isAdmin && visibility === 'public'
+              ? selectedVocabCount > 0
+                ? `Publish public lesson & ${selectedVocabCount} flashcards`
+                : 'Publish public Daily News'
               : selectedVocabCount > 0
-              ? `Publish lesson & ${selectedVocabCount} flashcards`
-              : 'Publish to reading desk'}
+              ? `Save lesson & ${selectedVocabCount} flashcards`
+              : 'Save personal lesson'}
           </button>
         </form>
 
